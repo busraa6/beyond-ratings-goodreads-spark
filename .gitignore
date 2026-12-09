@@ -1,0 +1,38 @@
+# Raw Goodreads data: large, and only for course use (not redistributed). See README for how to download it.
+*.json.gz
+*.csv.gz
+/goodreads_*.csv
+/book_id_map.csv
+/user_id_map.csv
+data/
+parquet/
+**/_checkpoints/
+
+# Local duplicates and archives (the up-to-date copies live in YZV411E_code/)
+*.zip
+/progress_report.pdf
+/team_brief.pdf
+/progress_report_gonca.tex
+YZV411E_code/report/generated_v1_backup/
+YZV411E_code/report/progress_report_v*.tex
+YZV411E_code/share/
+
+# Logs and test metrics written by local runs
+YZV411E_code/results/logs/
+YZV411E_code/results/metrics_test.jsonl
+
+# LaTeX build files
+*.aux
+*.log
+*.out
+*.synctex.gz
+
+# Python / OS / editors
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+.claude/settings.local.json

@@ -1,0 +1,133 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage[hidelinks]{hyperref}
+\input{generated/numbers.tex}
+
+\begin{document}
+
+\title{Beyond Ratings: Scalable Book Recommendation\\ from Goodreads Reading Behavior with Apache Spark\\
+\large Progress Report}
+
+\author{\IEEEauthorblockN{Sude Dilay Tunç (150230716), Büşra Şahin (150220309), Gonca Kaplan (150220324)}
+\IEEEauthorblockA{YZV411E Big Data Analytics, Istanbul Technical University}}
+
+\maketitle
+
+\begin{abstract}
+We are building a Spark pipeline that predicts which books a Goodreads user will shelve next (\Rows{}
+interactions). Parquet made a two-column aggregation \ReadSpeedup{}$\times$ faster than gzip. On the full data,
+exact scoring took \FullScoreH{} hours on a laptop and 1.4 hours on seven Dataproc workers. Tuned ALS is only
+marginally above popularity. We are now adding approximate top-$K$ retrieval with LSH.
+\end{abstract}
+
+\section{Introduction}
+As proposed, we predict the books a user adds after a cutoff date, compare implicit ALS~\cite{hu2008} with and
+without read, rating and review weights against popularity, and measure Spark's runtime and memory. For the three
+bottlenecks (reading one unsplittable gzip file, training, scoring all users against millions of books) we use
+Parquet, distributed ALS and, newly (Sec.~\ref{sec:changes}), locality-sensitive hashing (LSH).
+
+\section{Completed Work}\label{sec:done}
+
+\subsection{Setup and data}
+We use the deduplicated interaction file of the UCSD Goodreads dataset~\cite{wan2018,wan2019} (\InGB\,GB, gzip
+JSON, the only file with dates) and its two ID maps, all downloadable from
+\url{https://cseweb.ucsd.edu/~jmcauley/datasets/goodreads.html}; our script streams them into Cloud Storage with 16
+parallel connections (\FetchMin{} min). We use PySpark~3.5.5 on a laptop (Apple M4, 10 cores,
+24\,GB) and Dataproc~2.2 with \texttt{n2-standard-4} nodes (4 vCPU, 16\,GB, local SSD); the quota, checked
+first, is 32 vCPUs (seven workers plus master). Memory is peak RSS on the laptop and the busiest executor's peak
+heap on Dataproc.
+
+\subsection{From gzip JSON to Parquet}
+Spark reads gzip with one task (1 of 10 cores busy). We give an explicit schema, drop review texts, convert
+dates, map text IDs to integers and partition Parquet by the year of \texttt{date\_added}. In \ConvLocalMin{} min (peak \ConvLocalRAM\,GB) the data went from \InGB\,GB to \PqGB\,GB
+with no lost rows. For a two-column aggregation, gzip took \ReadAggGz\,s (one run) and Parquet \ReadAggPq\,s
+(five runs), with similar peak RAM; the OS cache state was not controlled.
+
+\subsection{Exploratory analysis}
+Since 2013 there are about 3 million shelf additions per month, and January is the busiest month of every year
+(Fig.~\ref{fig:adds}). Recent additions have a lower observed read rate, possibly because users had less time to
+read them before the data was collected. Only \RatedRate\% of the interactions have a rating, so we use implicit
+feedback. The top 1\% of books get \TopBookShare\% of all interactions.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{generated/fig_adds.pdf}
+\caption{Shelf additions per month (top) and the share marked as read (bottom). Shaded: test period. November
+2017 is left out because the data ends on 5 November.}
+\label{fig:adds}
+\end{figure}
+
+\subsection{Evaluation and first models}
+Interactions added before 1 September 2017 are training data. A user's test books are the books added later that
+were not on the shelf before and appear in training. We use a 10\% user sample (nested in 25\% and 100\%):
+\TrainRows{} training rows, \TestRows{} held-out user--book pairs, \EvalUsers{} test users; \ColdUsers{} cold-start
+users are excluded from this warm-start evaluation. We score all training books, keep 200 candidates per user,
+remove shelved books and evaluate up to ten remaining recommendations with Recall@10 and MAP@10. \ShortlistNote
+
+In Table~\ref{tab:models}, popularity is hard to beat. The proposal's weighted ALS adds a weight of 1 each for read,
+a rating of 4--5 and a review, if \texttt{date\_updated} is before the cutoff; untuned, it is slightly worse than
+plain ALS, possibly because recent additions are mostly unread. On 25\% and full data, plain ALS again has lower
+Recall@10 than popularity (\QuarterR{} vs.\ \QuarterPopR; \FullR{} vs.\ \FullPopR) but higher MAP@10
+(\QuarterMAP{} vs.\ \QuarterPopMAP; \FullMAP{} vs.\ \FullPopMAP).
+
+We tuned ALS on July--August 2017 as validation (test data unused; \TuneN{} settings, not a full grid). At rank 32,
+$\alpha \in \{1, 10, 40, 100\}$ gave validation MAP@10 of \TuneAlphaWorstMAP--\TuneBestMAP{} (popularity
+\TunePopMAP); with $\alpha{=}5$, rank 64 and \TuneTopRank{} reached \TuneSixtyFourMAP{} and \TuneTopMAP. Rank 32 was
+not run with $\alpha{=}5$, so the rank effect is not controlled. On the test set, rank \TuneTopRank{} beats
+popularity by only \TunedGainR{} (Recall@10) and \TunedGainMAP{} (MAP@10), untested for significance, with
+\TunedTrain\,s instead of \AlsTrain\,s of training; we do not yet claim that ALS beats popularity. Training times
+include input caching; scoring times include the shelf filter and evaluation.
+
+\input{generated/tab_models.tex}
+
+\subsection{Scaling: laptop and Dataproc}
+On the full data, laptop ALS ran out of memory with a 14\,GiB heap; with 18\,GiB and 20 blocks, scoring
+\FullUsers{} users took \FullScoreH{} hours (Table~\ref{tab:scaling}), 14$\times$ its training time. Both steps got faster from two to seven
+workers, but blocks grew with the cluster (8, 16, 28), so this is not a pure worker effect. The laptop is a strong
+single-machine baseline~\cite{mcsherry2015}: it trained faster up to 25\%, but four and seven workers scored faster
+at 10\%, and on the full data the cluster won both steps (scoring \FullScoreSpeedup$\times$) without memory tuning.
+Equal block counts gave identical metrics on both.
+
+\input{generated/tab_scaling.tex}
+
+\subsection{Spark settings}
+In Table~\ref{tab:settings}, 32 shuffle partitions were about 15\% slower and 128 helped only training, so we keep
+64. Disk-only (no input cache, ALS storage on disk) scored about 10\% slower. With 8 blocks the busiest executor used
+\SetBEightHeap\,GB of its 5\,GiB heap. Two \texttt{n2-standard-8} workers trained faster but scored slower than four
+smaller ones.
+
+\input{generated/tab_settings.tex}
+
+\subsection{Changes from the proposal}\label{sec:changes}
+\textit{Nested samples instead of a genre subset:} the same users at every size make 10/25/100\% runs comparable
+(poetry was only a code test). \textit{Approximate top-$K$ (new):} exact scoring took \ScoreRatio$\times$ the
+training time, so it needs a scalable method, to be compared with the exact results above. \textit{Settings and
+repeats:} added after the proposal feedback (Tables~\ref{tab:scaling}, \ref{tab:settings}).
+
+\section{Ongoing and Planned Work}\label{sec:now}
+\textbf{Ongoing:} approximate top-$K$ via a Euclidean transform~\cite{bachrach2014} and Spark's random-projection
+LSH, tuned on 10\% validation data.
+\textbf{Planned:} LSH vs.\ exact scoring (time, memory, top-10 overlap, Recall@10, MAP@10); fixed blocks across
+2--7 workers, the 50\% sample, speed-up plots, five runs per setting; a controlled rank\,$\times$\,$\alpha$ grid,
+tuned behavior weights, a significance test against popularity, and cold-start users.
+
+\section*{Team Contributions}
+Büşra led the Spark and Google Cloud setup, Parquet conversion and cluster scaling runs; Sude the split, evaluation
+code, ALS models and tuning; Gonca the exploratory analysis, reading benchmark and settings comparison. All members
+wrote this report.
+
+\section*{AI Acknowledgement}
+Claude (Anthropic) helped with Spark code, cloud scripts and text editing. We checked all results and are
+responsible for the work.
+
+\begin{thebibliography}{9}
+\bibitem{wan2018} M. Wan and J. McAuley, ``Item Recommendation on Monotonic Behavior Chains,'' in \emph{RecSys}, 2018.
+\bibitem{wan2019} M. Wan, R. Misra, N. Nakashole, and J. McAuley, ``Fine-Grained Spoiler Detection from Large-Scale Review Corpora,'' in \emph{ACL}, 2019.
+\bibitem{hu2008} Y. Hu, Y. Koren, and C. Volinsky, ``Collaborative Filtering for Implicit Feedback Datasets,'' in \emph{ICDM}, 2008.
+\bibitem{bachrach2014} Y. Bachrach \emph{et al.}, ``Speeding Up the Xbox Recommender System Using a Euclidean Transformation for Inner-Product Spaces,'' in \emph{RecSys}, 2014.
+\bibitem{mcsherry2015} F. McSherry, M. Isard, and D. G. Murray, ``Scalability! But at what COST?'' in \emph{HotOS}, 2015.
+\end{thebibliography}
+
+\end{document}

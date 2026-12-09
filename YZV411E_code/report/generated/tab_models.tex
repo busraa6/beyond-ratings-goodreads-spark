@@ -1,0 +1,15 @@
+\begin{table}[t]
+\caption{Test results, 10\% sample, laptop. Seconds; RAM: peak RSS (GB). ALS: rank 32, $\alpha{=}10$; $^{\dagger}$rank 128, $\alpha{=}5$ (best validation MAP@10).}
+\label{tab:models}
+\centering
+\begin{tabular}{lrrrrr}
+\toprule
+Model & Train & Score & RAM & R@10 & MAP@10 \\
+\midrule
+Popularity & -- & 6 & 7.0 & 0.0100 & 0.0061 \\
+Implicit ALS & 63 & 525 & 13.1 & 0.0091 & 0.0058 \\
+Weighted ALS & 89 & 575 & 13.1 & 0.0087 & 0.0056 \\
+Tuned ALS$^{\dagger}$ & 774 & 726 & 14.9 & 0.0101 & 0.0063 \\
+\bottomrule
+\end{tabular}
+\end{table}

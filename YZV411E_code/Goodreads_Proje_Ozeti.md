@@ -1,0 +1,246 @@
+# Goodreads Kitap Önerisi: Proje Özeti ve Durum
+
+*YZV411E Big Data Analytics · Sude Dilay Tunç, Büşra Şahin, Gonca Kaplan · Son güncelleme: 28 Kasım 2026*
+
+Progress report: [report/progress_report.pdf](report/progress_report.pdf) · Teslim: **1 Aralık, 23:59 (Ninova)**
+
+---
+
+## 1. Konumuz
+Goodreads kullanıcılarının bir sonraki hangi kitabı rafına ekleyeceğini tahmin eden, Apache Spark ile çalışan bir
+öneri sistemi kuruyoruz. Projenin odağı modelin kendisinden çok **büyük veri tarafı**. Veriyi tek makinede
+zorlayan üç nokta var; her birini Spark ile çözüp kazancı ölçüyoruz:
+
+| Darboğaz | Sorun | Çözümümüz | Durum |
+|---|---|---|---|
+| Okuma | 11,5 GB'lık gzip dosyası bölünemiyor, tek çekirdekle okunuyor | Parquet'e dönüştürmek | ✅ Ölçüldü |
+| Eğitim | ALS yüz milyonlarca satırda çok zaman ve bellek istiyor | Dağıtık ALS, Google Cloud Dataproc cluster | ✅ Ölçüldü |
+| Skorlama | Her kullanıcıya milyonlarca kitabın puanını hesaplamak | LSH ile yaklaşık top-10 | 🔄 Üzerinde çalışılıyor |
+
+**Veri:** UCSD Goodreads veri seti. 228,6 milyon rafa ekleme, 876 bin kullanıcı ve 2,36 milyon kitap var. Ana
+dosya `goodreads_interactions_dedup.json.gz`; tarih bilgisi olan tek dosya bu.
+
+---
+
+## 2. Kurulum
+- **Laptop:** Apple M4 (10 çekirdek, 24 GB RAM), PySpark 3.5.5, conda ortamı `bda` (Python 3.11, Java 17).
+- **Bulut:** Google Cloud Dataproc 2.2, `n2-standard-4` makineler (4 vCPU, 16 GB RAM, yerel SSD), europe-west1
+  bölgesi. Veri Cloud Storage'da duruyor. Kota (32 vCPU, 8 IP) deneylerden önce kontrol edildi.
+- **Veri indirme:** `src/00_fetch_raw.py`, dosyaları UCSD'nin sitesinden doğrudan Cloud Storage'a indiriyor
+  (16 paralel bağlantı, yaklaşık 10 dakika).
+- **Ölçümler:** Her deneyin süresi ve en yüksek RAM kullanımı `results/metrics.jsonl` dosyasına yazılıyor.
+  Cluster'da ayrıca her executor'ın en yüksek bellek kullanımı da kaydediliyor. Rapordaki tablolar bu dosyadan
+  otomatik üretiliyor.
+
+---
+
+## 3. Yapılan deneyler ve sonuçlar
+
+### E1 – gzip JSON → Parquet dönüşümü
+Şema elle verildi, review metinleri atıldı, tarihler dönüştürüldü, metin ID'ler sayıya çevrildi. Veri
+`date_added` yılına göre bölünerek kaydedildi.
+- Laptopta **16,3 dakika** sürdü, en fazla 10,2 GB RAM kullandı.
+- Boyut **11,49 GB → 5,68 GB** oldu, satır kaybı yok.
+
+### E2 – Okuma hızı: gzip ile Parquet karşılaştırması
+| Format | Input partition | Satır sayma | İki sütunlu group-by | En yüksek RAM |
+|---|---|---|---|---|
+| gzip JSON (1 koşu) | 1 | 207 sn | 260 sn | 2,2 GB |
+| Parquet (5 koşu, ortalama) | 85 | 0,74 sn (sadece metadata) | 1,72 ± 0,38 sn | 1,9 GB |
+
+**İki sütunlu group-by sorgusunda Parquet yaklaşık 150 kat hızlı.** Bu oran sadece bu sorgu için geçerli, her
+sorguda aynı olmayabilir. Parquet'te satır sayma dosya metadata'sından yapılıyor, gerçek bir tarama değil.
+Ölçümler soğuk önbellek koşulları kontrol edilmeden yapıldı.
+
+### E3 – Keşifsel veri analizi (EDA)
+Tüm grafikler ve tablolar: [results/eda_interactions/EDA.md](results/eda_interactions/EDA.md)
+
+![Aylık eklemeler ve okunma oranı](results/eda_interactions/fig1_adds_per_month.png)
+
+- 2013'ten beri ayda yaklaşık **3 milyon** yeni ekleme yapılıyor.
+- Okunma oranı yıllar içinde %90'dan %31'e düştü. Yani son eklemelerin çoğu henüz okunmamış ("to-read" rafında).
+
+![Mevsimsellik](results/eda_interactions/fig4_season.png)
+
+- 2013'ten beri her yılın en yoğun ayı **Ocak** (yeni yıl okuma hedefleri).
+
+![Yoğunlaşma](results/eda_interactions/fig2_long_tail.png)
+
+- Veri çok dengesiz: Kitapların en popüler %1'i tüm etkileşimlerin **%53'ünü** alıyor.
+- Etkileşimlerin %54'ü puansız. Bu yüzden açık puan yerine implicit (örtük) geri bildirim kullanıyoruz.
+
+### E4 – Değerlendirme düzeni ve popülerlik baseline'ı
+- **Kesim tarihi:** 1 Eylül 2017. Öncesi eğitim, sonrası test verisi.
+- **Test hedefleri:** Kesimden sonra eklenen, kullanıcının rafında daha önce olmayan ve eğitimde görülen kitaplar.
+- **Kullanıcı örneklemleri iç içe:** %10 ⊂ %25 ⊂ %100. Seçim, kullanıcı ID'sinin hash'iyle yapılıyor.
+- **%10 örneklem:** 22,1 milyon eğitim satırı, 436 bin test kullanıcı–kitap çifti, 28.725 test kullanıcısı.
+  Eğitimde geçmişi olmayan 538 kullanıcı (cold-start) ayrıca sayılıyor ve bu değerlendirmeye dahil değil.
+- **Metrikler:** Recall@10 ve MAP@10. Her kullanıcı için tüm kitaplar skorlanıyor, en iyi 200'lük kısa liste
+  alınıyor, raftaki kitaplar çıkarılıyor ve ilk 10 değerlendiriliyor. Kısa listenin 191'den fazlası rafta ise
+  10'dan az öneri kalabilir. `src/07_shortlist_check.py` bunu saydı: ALS'de 28.725 kullanıcının sadece 9'u (%0,03),
+  popülerlikte hiçbiri 10'dan az öneri almıyor. Yani kısa liste sonuçları pratikte etkilemiyor.
+- **Popülerlik baseline'ı:** Kesimden önceki 2 ayda en çok eklenen kitaplar.
+
+### E5 + E7 – ALS modelleri ve tuning
+%10 örneklem, laptop:
+
+| Model | Eğitim | Skorlama | Recall@10 | MAP@10 |
+|---|---|---|---|---|
+| Popülerlik | – | 6 sn | 0,0100 | 0,0061 |
+| Implicit ALS (rank 32) | 63 sn | 525 sn | 0,0091 | 0,0058 |
+| Ağırlıklı ALS | 89 sn | 575 sn | 0,0087 | 0,0056 |
+| **Ayarlı ALS (rank 128, α = 5)** | 774 sn | 726 sn | **0,0101** | **0,0063** |
+
+- Popülerlik güçlü bir rakip çıktı. Ayarsız ALS onu geçemiyor.
+- Okunan, yüksek puanlanan ya da yorumlanan kitaba daha fazla ağırlık vermek şimdilik fayda etmedi. Sinyaller
+  sızıntıyı önlemek için sadece `date_updated` kesimden önceyse kullanılıyor. Olası nedenler: ağırlıklar
+  ayarlanmadı, yeni eklemelerin çoğu henüz okunmamış, tarih koşulu sinyallerin bir kısmını bastırıyor.
+- **Tuning:** Test verisi kullanılmadı, onun yerine bir doğrulama dönemi seçildi (Temmuz–Ağustos 2017). 8 ayar
+  denendi; bu tam bir tarama değil. Doğrulama MAP@10'u en yüksek ayar rank 128 oldu (0,0084, popülerlik 0,0081).
+  Ama bu ayarın doğrulama Recall@10'u popülerlikten düşük (0,0119'a karşı 0,0122). Testte iki metrikte de
+  popülerliğin hafifçe üstünde; fark çok küçük ve anlamlılık testi yapılmadı.
+- **Skorlama, eğitimden yaklaşık 8 kat uzun sürüyor.** Süreler sadece hesaplama çekirdeği değil: eğitim süresine
+  verinin okunup cache'lenmesi, skorlama süresine raf filtresi ve değerlendirme de dahil.
+
+### E6 – Ölçekleme: laptop, tek bulut makinesi ve Dataproc
+ALS rank 32. Süreler saniye cinsinden; ± olan satırlar tekrarlı koşuların ortalaması ve standart sapması.
+
+| Kurulum | Örneklem | Eğitim | Skorlama |
+|---|---|---|---|
+| Laptop | %10 | 63 ± 9 | 525 ± 135 |
+| 1 bulut makinesi | %10 | 444 ± 0 | 1752 ± 22 |
+| Dataproc 2 worker | %10 | 243 ± 2 | 1170 ± 20 |
+| Dataproc 4 worker | %10 | 159 ± 3 | 471 ± 29 |
+| Dataproc 7 worker | %10 | 105 ± 1 | 308 ± 37 |
+| Laptop | %25 | 134 | 1443 |
+| Dataproc 7 worker | %25 | 159 | 748 |
+| Laptop (14 GB bellek) | %100 | **bellek yetmedi** | – |
+| Laptop (18 GB bellek, 20 block) | %100 | 612 | 8781 (2,4 saat) |
+| Dataproc 7 worker | %100 | 466 ± 21 | 5084 (1,4 saat) |
+
+- **Denenen cluster kurulumlarında iki adım da hızlandı.** Ama block sayısı cluster büyüdükçe değişti (8, 16, 28),
+  yani bu saf bir worker sayısı etkisi değil. Final'de sabit block sayısıyla tekrar edilecek.
+- Tek bir bulut makinesi (4 çekirdek) laptoptan yavaş. Güçlü tek bir makine iyi bir referans (McSherry 2015, "COST").
+- %10'da skorlamada 4 ve 7 worker laptoptan hızlı. Eğitimde ise laptop %25'e kadar daha hızlı.
+- Tüm veride cluster iki adımda da hızlı (skorlama 1,73×). Laptop ise varsayılan bellekle çöktü ve bellek
+  ayarı gerektirdi. Skorlama hızlanması veri büyüdükçe düzenli artmıyor: %10'da 1,70×, %25'te 1,93×, %100'de 1,73×.
+- %10 koşularında aynı block sayısı laptopta ve cluster'da aynı Recall/MAP'i verdi.
+
+### E8 – Spark ayarları (shuffle, caching, block sayısı, makine tipi)
+16 worker vCPU, %10 örneklem. Her seferinde varsayılandan sadece bir ayar değiştirildi ve her ayar 2 kez koştu.
+Varsayılan: 4× `n2-standard-4`, 16 ALS block, 64 shuffle partition, veri bellekte cache'li.
+
+| Ayar | Eğitim | Skorlama | En yoğun executor'ın en yüksek JVM heap'i |
+|---|---|---|---|
+| Varsayılan | 159 ± 3 | 471 ± 29 | 3,2 GB |
+| Shuffle partition 32 | 183 ± 6 | 536 ± 7 | 2,9 GB |
+| Shuffle partition 128 | 145 ± 2 | 513 ± 2 | 3,1 GB |
+| Disk-only storage (input cache yok, ALS blokları sadece diskte) | 160 ± 14 | 526 ± 6 | 3,2 GB |
+| ALS block 8 | 152 ± 0 | 588 ± 16 | **4,5 GB** |
+| ALS block 32 | 159 ± 0 | 500 ± 5 | 2,5 GB |
+| 2× `n2-standard-8` (aynı 16 vCPU) | 142 ± 0 | 566 ± 22 | 3,2 GB |
+
+- **Shuffle:** 32 partition az geliyor, iki adım da yaklaşık %15 yavaşlıyor. 128 sadece eğitimi hızlandırıyor.
+  Bu yüzden 64'te kalıyoruz.
+- **Storage:** Disk-only storage'da skorlama yaklaşık %10 yavaş. Bu ayar hem input cache'i kaldırıyor hem ALS
+  bloklarını diske yazıyor, yani tek bir cache anahtarının etkisi değil. Tek makinede tek koşuluk gözlem: yerel SSD
+  ile eğitim 444 sn, `pd-standard` diskle 650 sn sürdü (boot diski de değişmişti, kontrollü bir deney değil).
+- **Block sayısı:** 8 block'ta en yoğun executor 5 GiB'lık (≈5,37 GB) heap'inin 4,5 GB'ını kullanıyor ve
+  skorlama en yavaş.
+  32 block en az belleği kullanıyor.
+- **Makine tipi:** Daha az sayıda büyük makine eğitimi hızlandırıyor (nedeni ölçülmedi; ağ trafiğinin azalması
+  olası bir açıklama). Ama skorlamayı yavaşlatıyor.
+- Executor heap'i iş başladığından beri ölçülen en yüksek değer. Skorlamaya özel ek bellek olarak okunmamalı. Gece
+  yapılan ilk cluster koşularında executor belleği ölçülmedi.
+
+---
+
+## 4. Proposal'da olmayan ama yolda eklediklerimiz
+- Interim planında genre alt kümesi vardı. Onun yerine doğrudan **%10, %25 ve %100 örneklemlerde** çalıştık.
+- **Tek bulut makinesi** referansı eklendi. Laptop ile cluster arasındaki farkın ne kadarının makine sayısından
+  geldiğini gösteriyor.
+- **Laptopun tüm veri sınırı** ölçüldü: Varsayılan bellekle çöküyor.
+- **Spark ayar karşılaştırması** (E8) ve **executor bellek ölçümü** eklendi.
+- **Tuning rank'ı da kapsıyor.** Denenen 8 ayar içinde doğrulama MAP@10'u en yüksek olan rank 128 oldu.
+- **Veriyi cluster kendisi indiriyor.** Laptoptan yüklemek saatler sürecekti.
+- **EDA'ya mevsimsellik analizi** eklendi: Ocak zirvesi.
+
+---
+
+## 5. Görev dağılımı
+| | Interim (liderlik ettiği işler) |
+|---|---|
+| **Büşra** | Spark ve Google Cloud kurulumu, Parquet dönüşümü, cluster ölçekleme koşuları (E1, E6) |
+| **Sude** | Train/test split, değerlendirme kodu, ALS modelleri ve tuning (E4, E5, E7) |
+| **Gonca** | Keşifsel analiz ve grafikler, okuma benchmark'ı, Spark ayar karşılaştırması (E2, E3, E8) |
+
+Raporu hep birlikte yazdık. Herkesin kendi kısmını anlatabilmesi için ilgili script'lere bir göz atmasında
+fayda var (bkz. bölüm 7). Final işleri için önceden görev dağılımı yok (bkz. bölüm 6).
+
+---
+
+## 6. Bundan sonra ne yapılacak?
+**Teslime kadar (1 Aralık)**
+1. Herkes raporu okuyup düzeltmelerini iletir; Team Contributions'ta adının geçtiği işlerin kodlarına göz atar
+   (bkz. bölüm 7).
+2. Zip (`report/YZV411E_progress_report.zip`) **1 Aralık 23:59'dan önce** Ninova'ya yüklenir.
+
+**Final'e kadar kalan işler**
+Görevleri önceden dağıtmadık; kim uygunsa o işi alır. İşler büyük ölçüde birbirinden bağımsız, aynı anda
+yürüyebilir. Önerilen sıra: LSH ve ölçekleme çalışması paralel başlar, model işleri arada yapılır, ikincil işler
+ve final raporu en sona kalır.
+
+| İş | Ne yapılacak | Nerede / süre |
+|---|---|---|
+| **1. LSH aşaması** (en büyük ve en riskli iş) | %10'da kesin skorlamayla aynı model, kullanıcılar ve raf filtresi kullanılır. ALS vektörlerine Euclidean dönüşüm uygulanır, Spark LSH ile en yakın kitaplar bulunur. Kova genişliği ve hash tablosu sayısı denenir. Dönüşüm, index ve arama süreleri ayrı ölçülür. Top-10 örtüşmesi, Recall@10 ve MAP@10 karşılaştırılır. En iyi ayar %25 ve tüm veride tekrarlanır. | %10 laptopta, büyük veri cluster'da; 1–1,5 hafta |
+| **2. Ölçekleme çalışması** | Yeni bir Google Cloud projesi açılır (şimdiki kredi 30 Kasım'da bitiyor) ve `dataproc.sh`'taki proje ve bucket adları güncellenir. Block sayısı sabit tutularak tek VM, 2, 4 ve 7 worker koşulur. %10 / %25 / %50 / tüm veri, her ayar 5 kez. Speed-up grafikleri çizilir, en iyi ayarlar tüm veride denenir. | Cluster; yaklaşık 1 hafta, çoğu bekleme |
+| **3. Model kalitesi** | Ağırlıklar doğrulama döneminde ayarlanır; ALS ile popülerlik karıştırılır; ayarlı ALS (rank 128) cluster'da eğitilir. | Laptop; 3–5 gün |
+| **4. Cold-start** | 538 cold-start kullanıcıya popülerlik önerilir, sonuç ayrı raporlanır. | Laptop; yarım gün |
+| **5. İkincil işler** | Kitap metadatası ve türlerle örnek öneriler; yıl bölümlemesinin (partition pruning) execution plan'da kontrolü. | Laptop; 1–2 gün |
+| **6. Final raporu** | Yeni tablolar ve grafikler `make_assets.py` ile üretilir. | Hep birlikte; 2–3 gün |
+
+Toplam yaklaşık 2–3 haftalık iş var. En riskli parça LSH (doğruluk ne kadar düşecek?), bu yüzden ona erken
+başlamakta fayda var. Kodu kendi bilgisayarında çalıştırmak için: [KURULUM.md](KURULUM.md).
+
+---
+
+## 7. Dosyalar nerede?
+Hepsi `Odevler/Project/` altında:
+
+| Dosya | İçerik |
+|---|---|
+| `src/00_fetch_raw.py` | Veriyi UCSD'den Cloud Storage'a indirme |
+| `src/01_convert_to_parquet.py` | gzip → Parquet (E1) |
+| `src/02_benchmark_read.py` | Okuma benchmark'ı (E2) |
+| `src/03_eda.py`, `src/03b_eda_report.py`, `src/eda_figures.py` | EDA ve grafikler (E3) |
+| `src/evaluation.py`, `src/04_split_and_popularity.py` | Split, metrikler, popülerlik (E4) |
+| `src/05_als.py` | ALS eğitimi ve skorlama (E5, E6, E8). Seçenekler: `--blocks`, `--shuffle-partitions`, `--storage` |
+| `src/06_tune_als.py` | Doğrulama dönemiyle tuning (E7) |
+| `src/dataproc.sh` | Cluster açma, iş gönderme, kapatma (`MACHINE=` ile makine tipi seçilir) |
+| `src/e6f_settings.sh` | E8 ayar karşılaştırması kampanyası |
+| `src/07_shortlist_check.py` | 200'lük kısa listede 10'dan az öneri alan kullanıcıları sayar |
+| `results/metrics.jsonl` | Tüm ölçümler (süre, RAM, executor belleği, metrikler) |
+| `report/progress_report.tex` | Rapor. Tablolar ve şekil `report/make_assets.py` ile ölçümlerden üretiliyor |
+| `KURULUM.md`, `environment.yml` | Kendi bilgisayarında kurulum ve küçük veriyle deneme |
+| `team_brief/team_brief.pdf` | Ekip için Türkçe özet: sözlük, bileşenler, sonuçlar, "hoca sorarsa" cevapları |
+
+**Komutlar** (proje klasöründen):
+- Ortamı açmak için:
+  ```bash
+  conda activate bda
+  ```
+- Örnek bir deneyi çalıştırmak için:
+  ```bash
+  python src/05_als.py --pct 10
+  ```
+- Raporu yeniden üretmek için (sayfa sınırını da kontrol eder):
+  ```bash
+  bash report/make_submission.sh
+  ```
+
+## Kaynaklar
+- M. Wan, J. McAuley, "Item Recommendation on Monotonic Behavior Chains," RecSys 2018 (veri seti)
+- M. Wan, R. Misra, N. Nakashole, J. McAuley, "Fine-Grained Spoiler Detection from Large-Scale Review Corpora," ACL 2019 (veri seti)
+- Y. Hu, Y. Koren, C. Volinsky, "Collaborative Filtering for Implicit Feedback Datasets," ICDM 2008 (implicit ALS)
+- Y. Bachrach et al., "Speeding Up the Xbox Recommender System Using a Euclidean Transformation for Inner-Product Spaces," RecSys 2014 (LSH öncesi dönüşüm)
+- F. McSherry, M. Isard, D. G. Murray, "Scalability! But at what COST?," HotOS 2015 (tek makine ile cluster karşılaştırması)

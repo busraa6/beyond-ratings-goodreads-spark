@@ -1,0 +1,21 @@
+\begin{table}[t]
+\caption{ALS (rank 32) on the laptop and on Dataproc (\texttt{n2-standard-4} workers). Seconds, mean $\pm$ std where repeated. Mem (GB): laptop peak RSS; $^{h}$busiest executor heap. Laptop heap 14\,GiB, OOM: out of memory; $^{*}$18\,GiB.}
+\label{tab:scaling}
+\centering
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrrrr}
+\toprule
+Setup & Sample & Blocks & Train & Scoring & Mem \\
+\midrule
+Laptop & 10\% & 10 & 63 $\pm$ 9 & 525 $\pm$ 135 & 13.1 \\
+Dataproc 2w & 10\% & 8 & 243 $\pm$ 2 & 1170 $\pm$ 20 & 4.5$^{h}$ \\
+Dataproc 4w & 10\% & 16 & 159 $\pm$ 3 & 471 $\pm$ 29 & 3.2$^{h}$ \\
+Dataproc 7w & 10\% & 28 & 105 $\pm$ 1 & 308 $\pm$ 37 & 2.0$^{h}$ \\
+Laptop & 25\% & 10 & 134 & 1443 & 13.1 \\
+Dataproc 7w & 25\% & 28 & 159 & 748 & -- \\
+Laptop & 100\% & 10 & OOM & -- & -- \\
+Laptop$^{*}$ & 100\% & 20 & 612 & 8781 & 14.8 \\
+Dataproc 7w & 100\% & 28 & 466 $\pm$ 21 & 5084 & -- \\
+\bottomrule
+\end{tabular}
+\end{table}

@@ -1,0 +1,18 @@
+\begin{table}[t]
+\caption{One change at a time from the default (4 workers, 16 blocks, 64 shuffle partitions, cached), 10\% sample. Seconds, 2 runs; Heap: busiest executor peak (GB).}
+\label{tab:settings}
+\centering
+\begin{tabular}{lrrr}
+\toprule
+Setting & Train & Scoring & Heap \\
+\midrule
+4w, default & 159 $\pm$ 3 & 471 $\pm$ 29 & 3.2 \\
+shuffle 32 & 183 $\pm$ 6 & 536 $\pm$ 7 & 2.9 \\
+shuffle 128 & 145 $\pm$ 2 & 513 $\pm$ 2 & 3.1 \\
+disk-only storage & 160 $\pm$ 14 & 526 $\pm$ 6 & 3.2 \\
+ALS blocks 8 & 152 $\pm$ 0 & 588 $\pm$ 16 & 4.5 \\
+ALS blocks 32 & 159 $\pm$ 0 & 500 $\pm$ 5 & 2.5 \\
+2w n2-standard-8 & 142 $\pm$ 0 & 566 $\pm$ 22 & 3.2 \\
+\bottomrule
+\end{tabular}
+\end{table}
