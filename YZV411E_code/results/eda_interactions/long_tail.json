@@ -1,0 +1,20 @@
+{
+  "user_id": {
+    "median": 100,
+    "p90": 601,
+    "p99": 2364,
+    "max": 119777,
+    "count": 876145,
+    "top1pct_share": 0.182,
+    "top10pct_share": 0.541
+  },
+  "book_id": {
+    "median": 9,
+    "p90": 120,
+    "p99": 1274,
+    "max": 314685,
+    "count": 2360650,
+    "top1pct_share": 0.527,
+    "top10pct_share": 0.834
+  }
+}
