@@ -14,7 +14,7 @@
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 METRICS="$HERE/../results/metrics.jsonl"
-PROJECT=project-f2268a84-fe63-4000-bae; REGION=europe-west1
+source "$HERE/gcp_config.sh"   # PROJECT, REGION, BUCKET
 say() { echo "[$(date '+%m-%d %H:%M:%S')] $*"; }
 dp() { MAX_AGE=5h bash "$HERE/dataproc.sh" "$@"; }
 CUR_W=""; CUR_M=""
