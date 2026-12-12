@@ -13,7 +13,8 @@
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 dp() { bash "$HERE/dataproc.sh" "$@"; }   # quoted: the project path contains spaces
-RAW=gs://bda-goodreads-114106634574/raw
+source "$HERE/gcp_config.sh"   # PROJECT, REGION, BUCKET
+RAW=$BUCKET/raw
 CURRENT=""
 
 say() { echo "[$(date '+%m-%d %H:%M:%S')] $*"; }
@@ -32,7 +33,7 @@ als_set() {  # als_set <workers> <tuned_blocks>
 }
 
 have() { gcloud storage ls "$1" >/dev/null 2>&1; }   # does a GCS object exist?
-PQ=gs://bda-goodreads-114106634574/parquet
+PQ=$BUCKET/parquet
 
 phase0() {  # single cheap node: download raw data from UCSD (slow server, ~I/O bound)
   have "$RAW/goodreads_interactions_dedup.json.gz" && { say "raw data already in GCS, skip"; return; }
