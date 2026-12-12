@@ -6,9 +6,7 @@
 # Metric lines printed by the job are appended to results/metrics.jsonl, the full job log goes to results/logs/.
 set -euo pipefail
 
-PROJECT=project-f2268a84-fe63-4000-bae
-REGION=europe-west1
-BUCKET=gs://bda-goodreads-114106634574
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/gcp_config.sh"   # PROJECT, REGION, BUCKET
 MACHINE=${MACHINE:-n2-standard-4}  # worker type; 4 vCPU, 16 GB. Quota: 32 vCPU in total (master is always n2-standard-4)
 MASTER_MACHINE=n2-standard-4
 VCPU=${MACHINE##*-}                # n2-standard-8 -> 8
