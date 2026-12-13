@@ -1,14 +1,14 @@
 {
-  "id": "busraa6/beyond-ratings-tune-p10",
-  "title": "Beyond Ratings tune p10",
+  "id": "busraas6/beyond-ratings-scoring-p10",
+  "title": "Beyond Ratings scoring p10",
   "code_file": "run_kaggle.py",
   "language": "python",
   "kernel_type": "script",
   "is_private": true,
   "enable_gpu": false,
   "enable_tpu": false,
-  "enable_internet": true,
-  "dataset_sources": ["busraa6/goodreads-als-splits", "busraa6/beyond-ratings-code"],
+  "enable_internet": false,
+  "dataset_sources": ["busraa6/goodreads-als-splits", "busraa6/beyond-ratings-code", "busraas6/spark-wheels"],
   "competition_sources": [],
   "kernel_sources": []
 }
