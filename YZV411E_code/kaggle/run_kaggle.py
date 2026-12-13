@@ -1,6 +1,7 @@
 """Runs project scripts on a Kaggle CPU notebook (4 vCPU, ~30 GB RAM, 12 h limit).
 
-Needs the two private datasets attached (see kernel-metadata.json) and Internet on (pip/apt).
+Needs the private datasets in kernel-metadata.json: data splits, code, and spark-wheels (offline PySpark install,
+since busraas6 has no Internet in notebooks).
 Edit JOBS below, then from the folder with this file:  kaggle kernels push
 Results: Output tab of the notebook, or  kaggle kernels output <owner>/<kernel-slug> -p <folder>
 Project runs go to the second account busraas6 (the datasets are owned by busraa6 and shared with it):
@@ -21,8 +22,14 @@ JOBS = [
     # Scoring methods on the same model: best tuned setting, then the setting of the Dataproc scaling runs.
     # The spark method already ran for both (busraas6/beyond-ratings-scoring-p10 v2: 2253 s and 1884 s);
     # ALS uses seed 42, so the retrained models are the same and recall can be compared directly.
-    ["10_fast_scoring.py", "--pct", "10", "--rank", "64", "--alpha", "1", "--methods", "broadcast,popular"],
-    ["10_fast_scoring.py", "--pct", "10", "--rank", "32", "--alpha", "10", "--methods", "broadcast,popular"],
+    # Done (busraas6/beyond-ratings-scoring-p10 v3): broadcast 306 s / 258 s, popular 20k 24 s / 23 s.
+    # ["10_fast_scoring.py", "--pct", "10", "--rank", "64", "--alpha", "1", "--methods", "broadcast,popular"],
+    # ["10_fast_scoring.py", "--pct", "10", "--rank", "32", "--alpha", "10", "--methods", "broadcast,popular"],
+    # Full data (228M interactions) on one 4-core machine, same model settings as the Dataproc full-data runs
+    # (rank 32, alpha 10; 7 workers needed ~8 min training + ~85 min Spark scoring). Spark scoring is skipped:
+    # on 4 cores it would take many hours. More shuffle partitions keep each task small enough for the heap.
+    (["10_fast_scoring.py", "--pct", "100", "--rank", "32", "--alpha", "10", "--methods", "broadcast,popular",
+      "--catalog-sizes", "20000,50000"], {"SPARK_SHUFFLE_PARTITIONS": "128", "SPARK_DRIVER_MEM": "22g"}),
 ]
 
 WORK = "/kaggle/working"
@@ -52,25 +59,31 @@ for z in glob.glob("/kaggle/input/**/src.zip", recursive=True) + glob.glob("/kag
 find = lambda pat: (glob.glob(f"/kaggle/input/**/{pat}", recursive=True)
                     + glob.glob(f"/tmp/unzipped/**/{pat}", recursive=True))
 src = [p for p in find("common.py") if os.path.exists(os.path.join(os.path.dirname(p), "06_tune_als.py"))]
-splits = find("interactions_p10/train")  # Kaggle may drop the top "splits/" folder when unpacking
-assert src and splits, f"datasets not found: src={src} splits={splits}"
+assert src, "code dataset not found"
 shutil.copytree(os.path.dirname(src[0]), f"{WORK}/src", dirs_exist_ok=True)
-os.makedirs("/tmp/pq", exist_ok=True)
-if not os.path.exists("/tmp/pq/splits"):
-    os.symlink(os.path.dirname(os.path.dirname(splits[0])), "/tmp/pq/splits")
-print("code:", os.path.dirname(src[0]), " splits:", os.readlink("/tmp/pq/splits"), flush=True)
+# Splits can come from several datasets (samples in one, the full split in another), and Kaggle may drop the
+# top "splits/" folder when unpacking, so every <name>_p<pct> folder with a train/ inside is linked here.
+os.makedirs("/tmp/pq/splits", exist_ok=True)
+for train_dir in find("*_p*/train"):
+    split = os.path.dirname(train_dir)
+    link = f"/tmp/pq/splits/{os.path.basename(split)}"
+    if not os.path.exists(link):
+        os.symlink(split, link)
+        print("split:", link, "->", split, flush=True)
+assert os.listdir("/tmp/pq/splits"), "no data splits found"
 
 # 18g JVM leaves room for the Python workers of 10_fast_scoring.py (numpy runs outside the JVM heap).
 env = dict(os.environ, SPARK_MASTER="local[*]", SPARK_DRIVER_MEM="18g", SPARK_SHUFFLE_PARTITIONS="32",
            METRICS_FILE="metrics_kaggle.jsonl", GOODREADS_DATA="/tmp")
 os.makedirs(f"{WORK}/results", exist_ok=True)
 
-# 3. Jobs.
+# 3. Jobs. A job is an argument list, or (argument list, extra environment variables).
 for job in JOBS:
-    cmd = [sys.executable, f"{WORK}/src/{job[0]}", *job[1:], "--parquet-root", "/tmp/pq"]
-    print("\n=== " + " ".join(cmd), flush=True)
+    args, extra = job if isinstance(job, tuple) else (job, {})
+    cmd = [sys.executable, f"{WORK}/src/{args[0]}", *args[1:], "--parquet-root", "/tmp/pq"]
+    print("\n=== " + " ".join(cmd), extra or "", flush=True)
     t0 = time.time()
-    rc = subprocess.run(cmd, env=env, cwd=WORK).returncode
+    rc = subprocess.run(cmd, env=dict(env, **extra), cwd=WORK).returncode
     print(f"=== exit {rc} after {time.time() - t0:.0f} s", flush=True)
 
 shutil.rmtree("/tmp/pq/_checkpoints", ignore_errors=True)
