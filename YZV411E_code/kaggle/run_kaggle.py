@@ -2,7 +2,9 @@
 
 Needs the two private datasets attached (see kernel-metadata.json) and Internet on (pip/apt).
 Edit JOBS below, then from the folder with this file:  kaggle kernels push
-Results: Output tab of the notebook, or  kaggle kernels output busraa6/<kernel-slug> -p <folder>
+Results: Output tab of the notebook, or  kaggle kernels output <owner>/<kernel-slug> -p <folder>
+Project runs go to the second account busraas6 (the datasets are owned by busraa6 and shared with it):
+  KAGGLE_API_TOKEN=$(cat ~/.kaggle2/access_token) kaggle kernels push
 metrics go to results/metrics_kaggle.jsonl, one JSON line per run as in metrics.jsonl.
 """
 import glob
@@ -14,16 +16,30 @@ import time
 
 # Each job is the argument list of one script; jobs run one after another, a failure does not stop the rest.
 JOBS = [
-    ["06_tune_als.py", "--pct", "10", "--ranks", "16,32,64", "--alphas", "1,5,10,40", "--skip-done"],
+    # Done (busraa6/beyond-ratings-tune-p10, results/metrics_kaggle.jsonl):
+    # ["06_tune_als.py", "--pct", "10", "--ranks", "16,32,64", "--alphas", "1,5,10,40", "--skip-done"],
+    # Scoring methods on the same model: best tuned setting, then the setting of the Dataproc scaling runs.
+    ["10_fast_scoring.py", "--pct", "10", "--rank", "64", "--alpha", "1"],
+    ["10_fast_scoring.py", "--pct", "10", "--rank", "32", "--alpha", "10"],
 ]
 
 WORK = "/kaggle/working"
 sh = lambda cmd: subprocess.run(cmd, shell=True, check=True)
 
 # 1. Java + PySpark (same Spark version as the laptop and Dataproc 2.2).
+#    Without Internet (account not phone-verified) pip installs from the dataset busraas6/spark-wheels.
+wheels = glob.glob("/kaggle/input/**/pyspark-3.5.5-*.whl", recursive=True)
+if wheels:
+    sh(f"{sys.executable} -m pip install -q --no-index --find-links {os.path.dirname(wheels[0])} pyspark==3.5.5")
+else:
+    sh(f"{sys.executable} -m pip install -q pyspark==3.5.5")
+try:
+    import psutil  # noqa: F401  (RAM monitor; preinstalled on Kaggle)
+except ImportError:
+    subprocess.run(f"{sys.executable} -m pip install -q psutil", shell=True)
 if not shutil.which("java"):
     sh("apt-get update -qq && apt-get install -y -qq openjdk-17-jre-headless > /dev/null")
-sh(f"{sys.executable} -m pip install -q pyspark==3.5.5 psutil")
+sh("java -version 2>&1 | head -1")
 
 # 2. Code and data. Kaggle mounts datasets read-only under /kaggle/input; Spark needs a writable parquet
 #    root for ALS checkpoints, so the root is /tmp/pq with splits/ linked to the dataset.
@@ -42,7 +58,8 @@ if not os.path.exists("/tmp/pq/splits"):
     os.symlink(os.path.dirname(os.path.dirname(splits[0])), "/tmp/pq/splits")
 print("code:", os.path.dirname(src[0]), " splits:", os.readlink("/tmp/pq/splits"), flush=True)
 
-env = dict(os.environ, SPARK_MASTER="local[*]", SPARK_DRIVER_MEM="22g", SPARK_SHUFFLE_PARTITIONS="32",
+# 18g JVM leaves room for the Python workers of 10_fast_scoring.py (numpy runs outside the JVM heap).
+env = dict(os.environ, SPARK_MASTER="local[*]", SPARK_DRIVER_MEM="18g", SPARK_SHUFFLE_PARTITIONS="32",
            METRICS_FILE="metrics_kaggle.jsonl", GOODREADS_DATA="/tmp")
 os.makedirs(f"{WORK}/results", exist_ok=True)
 
