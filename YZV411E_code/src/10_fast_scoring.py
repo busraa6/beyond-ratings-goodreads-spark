@@ -19,7 +19,7 @@ seconds (+ shelf filter + evaluation), peak RAM, Recall@10, MAP@10 and, if spark
 overlap@10 with Spark's exact top-10 (broadcast should give ~1.0: same scores, different engine).
 
 On a cluster the numpy work runs in Python worker processes outside the executor JVM heap: give them room,
-e.g. --properties spark.executor.memoryOverhead=2g (and fewer --batch-users if a worker is killed).
+e.g. --properties spark.executor.memoryOverhead=2g (and a smaller --batch-mb if a worker is killed).
 
 Usage: python src/10_fast_scoring.py --pct 10 --rank 64 --alpha 1 [--methods spark,broadcast,popular]
 """
@@ -57,7 +57,6 @@ w = [float(x) for x in args.weights.split(",")]
 assert len(w) == 3, "--weights needs w_read,w_rating,w_review"
 
 spark = get_spark("fast_scoring")
-spark.conf.set("spark.sql.execution.arrow.pyspark.enabled", "true")
 sc = spark.sparkContext
 on_gcs = (args.parquet_root or "").startswith("gs://")
 sc.setCheckpointDir("hdfs:///tmp/als_checkpoints" if on_gcs else pq("_checkpoints"))
@@ -96,33 +95,45 @@ user_f = user_f.repartition(parts).cache()
 user_f.count()
 
 
+def _partition_to_numpy(rows):
+    """One (ids, matrix) pair per partition, so the driver receives a few numpy blocks, not 1.4M rows."""
+    ids, vecs = [], []
+    for r in rows:
+        ids.append(r[0])
+        vecs.append(r[1])
+    if ids:
+        yield np.asarray(ids, dtype=np.int32), np.asarray(vecs, dtype=np.float32)
+
+
 def broadcast_scores(book_ids):
-    """Top-`candidates` books per user by exact inner product, over the books in `book_ids` (None = all)."""
+    """Top-`candidates` books per user by exact inner product, over the books in `book_ids` (None = all).
+
+    Uses plain RDD pickling instead of Arrow (toPandas / mapInPandas): Spark 3.5's Arrow needs Java <= 17
+    and Kaggle ships Java 21, where it fails with "DirectByteBuffer.<init>(long, int) not available".
+    """
     items = model.itemFactors
     if book_ids is not None:
         items = items.join(book_ids.withColumnRenamed("book_id", "id"), "id")
-    pdf = items.select("id", "features").toPandas()           # driver, via Arrow: #books x rank floats
-    ids = pdf["id"].to_numpy(dtype=np.int32)
-    mat = np.vstack(pdf["features"].values).astype(np.float32)  # (#books, rank)
-    del pdf
+    blocks = items.select("id", "features").rdd.mapPartitions(_partition_to_numpy).collect()
+    ids = np.concatenate([b[0] for b in blocks])
+    mat = np.concatenate([b[1] for b in blocks])               # (#books, rank) float32
+    del blocks
     bc = sc.broadcast((ids, mat))
     c = min(args.candidates, len(ids))
     batch = max(1, int(args.batch_mb * 1e6 / (4 * len(ids))))  # users per matrix product
 
-    def score(it):
-        import pandas as pd
+    def score(rows):
         b_ids, b_mat = bc.value
-        for pdf in it:
-            u = np.vstack(pdf["f"].values).astype(np.float32)
-            uid = pdf["user_id"].values
+        for uid, u in _partition_to_numpy(rows):
             for s in range(0, len(uid), batch):
                 sc_ = u[s:s + batch] @ b_mat.T                          # (batch, #books) via BLAS
                 top = np.argpartition(-sc_, c - 1, axis=1)[:, :c]       # unordered top c per user
                 vals = np.take_along_axis(sc_, top, axis=1)
-                yield pd.DataFrame({"user_id": np.repeat(uid[s:s + batch], c).astype(np.int32),
-                                    "book_id": b_ids[top].ravel(), "score": vals.ravel()})
+                yield from zip(np.repeat(uid[s:s + batch], c).tolist(), b_ids[top].ravel().tolist(),
+                               vals.ravel().tolist())
 
-    out = user_f.mapInPandas(score, "user_id int, book_id int, score float")
+    rdd = user_f.select("user_id", "f").rdd.mapPartitions(score)
+    out = spark.createDataFrame(rdd, "user_id int, book_id int, score float")
     return out, bc, len(ids)
 
 

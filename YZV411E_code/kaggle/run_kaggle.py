@@ -19,8 +19,10 @@ JOBS = [
     # Done (busraa6/beyond-ratings-tune-p10, results/metrics_kaggle.jsonl):
     # ["06_tune_als.py", "--pct", "10", "--ranks", "16,32,64", "--alphas", "1,5,10,40", "--skip-done"],
     # Scoring methods on the same model: best tuned setting, then the setting of the Dataproc scaling runs.
-    ["10_fast_scoring.py", "--pct", "10", "--rank", "64", "--alpha", "1"],
-    ["10_fast_scoring.py", "--pct", "10", "--rank", "32", "--alpha", "10"],
+    # The spark method already ran for both (busraas6/beyond-ratings-scoring-p10 v2: 2253 s and 1884 s);
+    # ALS uses seed 42, so the retrained models are the same and recall can be compared directly.
+    ["10_fast_scoring.py", "--pct", "10", "--rank", "64", "--alpha", "1", "--methods", "broadcast,popular"],
+    ["10_fast_scoring.py", "--pct", "10", "--rank", "32", "--alpha", "10", "--methods", "broadcast,popular"],
 ]
 
 WORK = "/kaggle/working"
