@@ -1,0 +1,22 @@
+\begin{table}[t]
+\caption{Top-200 candidate generation for ALS (rank 32, $\alpha{=}10$, seed 42). Seconds. Cand.: candidate generation only; Total: incl.\ shelf filter and evaluation. Popular $N$: exact scores over the $N$ books added most in the 62 days before the cutoff. Laptop and Dataproc rows: Table~\ref{tab:scaling}.}
+\label{tab:fast}
+\centering
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrrrr}
+\toprule
+Method & Data & Cores & Cand. & Total & R@10 & MAP@10 \\
+\midrule
+Spark, Kaggle & 10\% & 4 & 1884 & 1924 & 0.0091 & 0.0058 \\
+Broadcast, Kaggle & 10\% & 4 & 258 & 304 & 0.0091 & 0.0058 \\
+Popular 20k, Kaggle & 10\% & 4 & 23 & 60 & 0.0091 & 0.0059 \\
+Popular 50k, Kaggle & 10\% & 4 & 24 & 60 & 0.0091 & 0.0058 \\
+\midrule
+Spark, laptop & 100\% & 10 & -- & 8781 & 0.0086 & 0.0058 \\
+Spark, Dataproc 7w & 100\% & 28 & -- & 5084 & 0.0085 & 0.0058 \\
+Broadcast, Kaggle & 100\% & 4 & 2035 & 2233 & 0.0085 & 0.0058 \\
+Popular 20k, Kaggle & 100\% & 4 & 108 & 276 & 0.0085 & 0.0058 \\
+Popular 50k, Kaggle & 100\% & 4 & 124 & 297 & 0.0085 & 0.0058 \\
+\bottomrule
+\end{tabular}
+\end{table}

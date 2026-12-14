@@ -153,6 +153,38 @@ Varsayılan: 4× `n2-standard-4`, 16 ALS block, 64 shuffle partition, veri belle
 - Executor heap'i iş başladığından beri ölçülen en yüksek değer. Skorlamaya özel ek bellek olarak okunmamalı. Gece
   yapılan ilk cluster koşularında executor belleği ölçülmedi.
 
+### E9 – Hızlı top-K skorlama ve tek makinede tüm veri (Kaggle, Aralık)
+Google Cloud'un yeni deneme hesabı açılamadı (kart reddedildi, sonra ön ödeme istendi). Bu yüzden ağır koşular
+Kaggle'da yapıldı: tek makine, 4 vCPU, ~30 GB RAM. Ayrıntılar ve tüm tablolar:
+[results/RESULTS_KAGGLE.md](results/RESULTS_KAGGLE.md).
+
+Önceki deneylerde ALS süresinin ~%90'ı skorlamaya gidiyordu. Rank 16'dan 64'e çıkınca skorlama sadece ~%16
+yavaşladı. Demek ki zaman hesaplamaya değil, Spark'ın `recommendForUserSubset` içindeki join, shuffle ve
+sıralama işlerine gidiyor. `src/10_fast_scoring.py` iki yöntem ekliyor:
+- **Broadcast skorlama (kesin):** Kitap vektörleri her worker'a bir kez gönderiliyor. Kullanıcılar numpy matris
+  çarpımıyla skorlanıyor, en iyi 200 kitap `argpartition` ile seçiliyor. Shuffle yok. Sonuç Spark ile aynı.
+- **Popüler aday skorlama:** Aynı yöntem, ama sadece kesimden önceki 62 günde en çok eklenen 20.000 kitap
+  üzerinde. Bu, kataloğun %0,9'u. ALS zaten neredeyse sadece bu kitapları önerdiği için doğruluk değişmiyor.
+
+**Tüm veri** (228M etkileşim, 291.641 test kullanıcısı, 2,34M kitap, rank 32, α = 10). "Toplam" süreye raf
+filtresi ve değerlendirme dahil; E6'daki skorlama süreleri de böyle ölçülmüştü.
+
+| Kurulum | Çekirdek | Eğitim | Toplam skorlama | Recall@10 | MAP@10 |
+|---|---|---|---|---|---|
+| Laptop, Spark skorlama | 10 | 612 | 8781 | 0,0086 | 0,0058 |
+| Dataproc 7 worker, Spark skorlama | 28 | 466 | 5084 | 0,0085 | 0,0058 |
+| **Kaggle, broadcast** | 4 | 1843 | **2233** | 0,0085 | 0,0058 |
+| **Kaggle, popüler 20k** | 4 | 1843 | **276** | 0,0085 | 0,0058 |
+
+- **4 çekirdekli tek makine, 28 çekirdekli cluster'dan hızlı skorluyor:** popüler 20k ile 18 kat, kesin
+  broadcast ile 2,3 kat. Doğruluk aynı.
+- **Uçtan uca** (eğitim + tüm kullanıcılara öneri): tek makinede ~35 dk, 7 worker'lı cluster'da ~93 dk.
+- **Artık darboğaz eğitim.** Eğitim cluster'da iyi ölçekleniyor (7 worker'da 8 dk, Kaggle'da 31 dk).
+- **%10 örneklemde** aday üretimi broadcast ile 7,3 kat, popüler 20k ile 82 kat hızlandı.
+- **Kaggle'da tuning tablosu** (rank 16/32/64 × α 1/5/10/40, doğrulama dönemi): rank önemli, α pek değil. En iyi
+  sonuç rank 64, α = 1: MAP 0,0080, Recall 0,0107. Popülerlik: MAP 0,0081, Recall 0,0122.
+- **Davranış ağırlıkları** (okundu / puan / yorum) Colab'da deneniyor. Sonuçlar gelince eklenecek.
+
 ---
 
 ## 4. Proposal'da olmayan ama yolda eklediklerimiz
@@ -180,6 +212,14 @@ fayda var (bkz. bölüm 7). Final işleri için önceden görev dağılımı yok
 ---
 
 ## 6. Bundan sonra ne yapılacak?
+> **Güncelleme (14 Aralık):** Aşağıdaki plan interim teslimi öncesinde yazıldı. O zamandan beri:
+> - **Hızlı skorlama yapıldı:** Skorlama darboğazı LSH'ye gerek kalmadan çözüldü (E9).
+> - **Yeni Google Cloud projesi açılamadı:** Ölçekleme için eldeki Dataproc ölçümleri kullanılıyor.
+> - **Tuning tablosu Kaggle'da koştu.** Ağırlık tuning'i Colab'da sürüyor.
+>
+> Final raporu için yeni tablolar hazır: `report/generated/tab_fast_scoring.tex` ve
+> `report/generated/tab_tune_grid.tex`.
+
 **Teslime kadar (1 Aralık)**
 1. Herkes raporu okuyup düzeltmelerini iletir; Team Contributions'ta adının geçtiği işlerin kodlarına göz atar
    (bkz. bölüm 7).
@@ -220,6 +260,11 @@ Hepsi `Odevler/Project/` altında:
 | `src/e6f_settings.sh` | E8 ayar karşılaştırması kampanyası |
 | `src/07_shortlist_check.py` | 200'lük kısa listede 10'dan az öneri alan kullanıcıları sayar |
 | `results/metrics.jsonl` | Tüm ölçümler (süre, RAM, executor belleği, metrikler) |
+| `src/10_fast_scoring.py` | Spark, broadcast ve popüler aday skorlamanın karşılaştırması (E9) |
+| `src/09_lsh.py` | LSH ile yaklaşık top-K (şimdilik sadece poetry'de denendi) |
+| `kaggle/run_kaggle.py`, `kaggle/kernel-metadata.json` | Kaggle'da koşturma (Spark internetsiz kuruluyor) |
+| `colab/beyond_ratings_colab.ipynb` | Colab not defteri (sonuçlar Google Drive'a yazılıyor) |
+| `results/metrics_kaggle.jsonl`, `results/RESULTS_KAGGLE.md` | Kaggle ölçümleri ve okunur özeti (E9) |
 | `report/progress_report.tex` | Rapor. Tablolar ve şekil `report/make_assets.py` ile ölçümlerden üretiliyor |
 | `KURULUM.md`, `environment.yml` | Kendi bilgisayarında kurulum ve küçük veriyle deneme |
 | `team_brief/team_brief.pdf` | Ekip için Türkçe özet: sözlük, bileşenler, sonuçlar, "hoca sorarsa" cevapları |

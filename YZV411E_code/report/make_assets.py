@@ -285,6 +285,126 @@ if q_sc and q_pop:
     macros.update(QuarterR=f"{q_sc[-1]['recall@10']:.4f}", QuarterMAP=f"{q_sc[-1]['map@10']:.4f}",
                   QuarterPopR=f"{q_pop[-1]['recall@10']:.4f}", QuarterPopMAP=f"{q_pop[-1]['map@10']:.4f}")
 
+# ---------- Kaggle runs (results/metrics_kaggle.jsonl): one 4-vCPU machine, ~30 GB RAM ----------
+kag_path = RES / "metrics_kaggle.jsonl"
+kag = [json.loads(l) for l in open(kag_path)] if kag_path.exists() else []
+
+
+def kpick(exp, **kw):
+    return [r for r in kag if r["experiment"] == exp and all(r.get(k) == v for k, v in kw.items())]
+
+
+# Table V: top-K scoring methods (10_fast_scoring.py). "Cand." = candidate generation only; "Total" adds the
+# shelf filter and evaluation, which is what als_exact_scoring measured on the laptop and on Dataproc.
+fast_lines = []
+
+
+def fast_row(label, pct, cores, cand, total, r):
+    c = f"{cand:.0f}" if cand is not None else "--"
+    return f"{label} & {pct}\\% & {cores} & {c} & {total:.0f} & {r['recall@10']:.4f} & {r['map@10']:.4f} \\\\"
+
+
+for pct in (10, 100):
+    if pct == 100:
+        lap = pick("als_exact_scoring", dataset="interactions", pct=100, master=L, blocks=20, rank=32)
+        sev = pick("als_exact_scoring", dataset="interactions", pct=100, master=D7, blocks=28, rank=32)
+        if fast_lines:
+            fast_lines.append("\\midrule")
+        if lap:
+            fast_lines.append(fast_row("Spark, laptop", 100, "10", None, lap[-1]["seconds"], lap[-1]))
+        if sev:
+            fast_lines.append(fast_row("Spark, Dataproc 7w", 100, "28", None,
+                                       st.mean(r["seconds"] for r in sev), sev[-1]))
+    for method, n, label in (("spark", None, "Spark"), ("broadcast", None, "Broadcast"),
+                             ("popular", 20000, "Popular 20k"), ("popular", 50000, "Popular 50k")):
+        kw = dict(dataset="interactions", pct=pct, rank=32, alpha=10.0, method=method)
+        if n:
+            kw["catalog_size"] = n
+        fs = kpick("fast_scoring", **kw)
+        if fs:
+            f = fs[-1]
+            fast_lines.append(fast_row(f"{label}, Kaggle", pct, "4", f["score_seconds"], f["seconds"], f))
+if fast_lines:
+    (GEN / "tab_fast_scoring.tex").write_text(r"""\begin{table}[t]
+\caption{Top-200 candidate generation for ALS (rank 32, $\alpha{=}10$, seed 42). Seconds. Cand.: candidate generation only; Total: incl.\ shelf filter and evaluation. Popular $N$: exact scores over the $N$ books added most in the 62 days before the cutoff. Laptop and Dataproc rows: Table~\ref{tab:scaling}.}
+\label{tab:fast}
+\centering
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrrrr}
+\toprule
+Method & Data & Cores & Cand. & Total & R@10 & MAP@10 \\
+\midrule
+""" + "\n".join(fast_lines) + r"""
+\bottomrule
+\end{tabular}
+\end{table}
+""")
+
+ftr = kpick("fast_als_train", dataset="interactions", pct=100, rank=32)
+fb = kpick("fast_scoring", dataset="interactions", pct=100, rank=32, method="broadcast")
+fp = kpick("fast_scoring", dataset="interactions", pct=100, rank=32, method="popular", catalog_size=20000)
+sev = pick("als_exact_scoring", dataset="interactions", pct=100, master=D7, blocks=28, rank=32)
+if ftr and fb and fp:
+    macros.update(KagFullTrain=f"{ftr[-1]['seconds']:.0f}", KagFullBooks=f"{ftr[-1]['books']:,}",
+                  KagFullUsers=f"{ftr[-1]['eval_users_scored']:,}",
+                  KagFullBcastCand=f"{fb[-1]['score_seconds']:.0f}", KagFullBcastTotal=f"{fb[-1]['seconds']:.0f}",
+                  KagFullPopCand=f"{fp[-1]['score_seconds']:.0f}", KagFullPopTotal=f"{fp[-1]['seconds']:.0f}",
+                  KagFullPopR=f"{fp[-1]['recall@10']:.4f}", KagFullPopMAP=f"{fp[-1]['map@10']:.4f}",
+                  KagFullBookShare=f"{100 * 20000 / ftr[-1]['books']:.1f}",
+                  KagFullEndToEndMin=f"{(ftr[-1]['seconds'] + fp[-1]['seconds']) / 60:.0f}")
+    if sev:
+        s7 = st.mean(r["seconds"] for r in sev)
+        tr7 = pick("als_train", dataset="interactions", pct=100, master=D7, blocks=28, rank=32)
+        macros.update(KagPopVsSeven=f"{s7 / fp[-1]['seconds']:.0f}", KagBcastVsSeven=f"{s7 / fb[-1]['seconds']:.1f}")
+        if tr7:
+            macros["SevenEndToEndMin"] = f"{(st.mean(r['seconds'] for r in tr7) + s7) / 60:.0f}"
+for rank, alpha, key in ((32, 10.0, "TenThirtyTwo"), (64, 1.0, "TenSixtyFour")):
+    by = {r["method"] + str(r.get("catalog_size") or ""): r
+          for r in kpick("fast_scoring", dataset="interactions", pct=10, rank=rank, alpha=alpha)}
+    if "spark" in by and "broadcast" in by and "popular20000" in by:
+        sp_, bc_, po_ = by["spark"]["score_seconds"], by["broadcast"]["score_seconds"], by["popular20000"]["score_seconds"]
+        macros.update(**{f"Kag{key}Spark": f"{sp_:.0f}", f"Kag{key}Bcast": f"{bc_:.0f}", f"Kag{key}Pop": f"{po_:.0f}",
+                         f"Kag{key}BcastX": f"{sp_ / bc_:.1f}", f"Kag{key}PopX": f"{sp_ / po_:.0f}"})
+
+# Table VI: rank x alpha grid on the validation period (06_tune_als.py on Kaggle), MAP@10 (Recall@10)
+grid = {(r["rank"], r["alpha"]): r for r in kpick("als_tune", dataset="interactions", pct=10)
+        if not r.get("weighted") and r.get("reg") == 0.1}
+if grid:
+    ranks = sorted({k[0] for k in grid})
+    alphas = sorted({k[1] for k in grid})
+    best = max(grid.values(), key=lambda r: r["map@10"])
+    g_lines = []
+    for rk in ranks:
+        cells = []
+        for a in alphas:
+            r = grid.get((rk, a))
+            if not r:
+                cells.append("--")
+                continue
+            cell = f"{r['map@10']:.4f} ({r['recall@10']:.4f})"
+            cells.append(f"\\textbf{{{cell}}}" if r is best else cell)
+        train = st.mean(grid[(rk, a)]["train_seconds"] for a in alphas if (rk, a) in grid)
+        g_lines.append(f"{rk} & " + " & ".join(cells) + f" & {train:.0f} \\\\")
+    tp_k = kpick("popularity_tune", dataset="interactions", pct=10)
+    pop_note = (f" Popularity: {tp_k[-1]['map@10']:.4f} ({tp_k[-1]['recall@10']:.4f})." if tp_k else "")
+    (GEN / "tab_tune_grid.tex").write_text(r"""\begin{table}[t]
+\caption{Validation MAP@10 (Recall@10), 10\% sample, Jul--Aug 2017, reg 0.1, 10 iterations, one 4-vCPU Kaggle machine. Train: mean seconds per model.""" + pop_note + r"""}
+\label{tab:tunegrid}
+\centering
+\setlength{\tabcolsep}{2.5pt}
+\scriptsize
+\begin{tabular}{r""" + "r" * len(alphas) + r"""r}
+\toprule
+Rank & """ + " & ".join(f"$\\alpha{{=}}{a:g}$" for a in alphas) + r""" & Train \\
+\midrule
+""" + "\n".join(g_lines) + r"""
+\bottomrule
+\end{tabular}
+\end{table}
+""")
+    macros.update(GridN=str(len(grid)), GridBestRank=str(best["rank"]), GridBestAlpha=f"{best['alpha']:g}",
+                  GridBestMAP=f"{best['map@10']:.4f}", GridBestR=f"{best['recall@10']:.4f}")
+
 # ---------- Figure 1: monthly shelf additions and read share (one column, same style as the EDA) ----------
 import sys
 sys.path.insert(0, str(HERE.parent / "src"))
