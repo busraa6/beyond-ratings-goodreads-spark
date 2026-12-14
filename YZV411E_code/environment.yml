@@ -9,6 +9,8 @@ dependencies:
   - pandas=3.0
   - pyarrow=25
   - matplotlib=3.11
+  - numpy
+  - scipy
   - psutil
   - jupyterlab
   - ipykernel
