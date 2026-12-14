@@ -1,0 +1,16 @@
+\begin{table}[t]
+\caption{Validation MAP@10 (Recall@10), 10\% sample, Jul--Aug 2017, reg 0.1, 10 iterations, one 4-vCPU Kaggle machine. Train: mean seconds per model. Popularity: 0.0081 (0.0122).}
+\label{tab:tunegrid}
+\centering
+\setlength{\tabcolsep}{2.5pt}
+\scriptsize
+\begin{tabular}{rrrrrr}
+\toprule
+Rank & $\alpha{=}1$ & $\alpha{=}5$ & $\alpha{=}10$ & $\alpha{=}40$ & Train \\
+\midrule
+16 & 0.0070 (0.0089) & 0.0071 (0.0091) & 0.0070 (0.0091) & 0.0067 (0.0089) & 326 \\
+32 & 0.0077 (0.0099) & 0.0074 (0.0098) & 0.0075 (0.0101) & 0.0071 (0.0098) & 584 \\
+64 & \textbf{0.0080 (0.0107)} & 0.0080 (0.0107) & 0.0079 (0.0106) & 0.0075 (0.0109) & 1191 \\
+\bottomrule
+\end{tabular}
+\end{table}

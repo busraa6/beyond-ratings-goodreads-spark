@@ -3,3 +3,6 @@
 *.py text eol=lf
 *.pdf binary
 *.png binary
+
+# Preserve supplied Kaggle output bytes for archive provenance.
+YZV411E_code/results/verification/**/kaggle_original/* -text whitespace=cr-at-eol
