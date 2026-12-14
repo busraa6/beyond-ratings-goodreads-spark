@@ -1,0 +1,18 @@
+\begin{table}[t]
+\caption{Behavior-weighted confidence $1 + w_r\,\mathrm{read} + w_s\,[\mathrm{rating}\ge4] + w_v\,\mathrm{reviewed}$ (signals dated before the cutoff only). Validation period, 10\% sample, rank 32, $\alpha{=}10$, reg 0.1.}
+\label{tab:weights}
+\centering
+\scriptsize
+\begin{tabular}{lrrr}
+\toprule
+$w_r, w_s, w_v$ & R@10 & MAP@10 & $\Delta$MAP \\
+\midrule
+0, 0, 0 & 0.0101 & 0.0075 & -- \\
+0, 2, 4 & 0.0097 & 0.0072 & $-$4.3\% \\
+1, 1, 1 & 0.0095 & 0.0070 & $-$5.9\% \\
+1, 3, 3 & 0.0094 & 0.0068 & $-$8.6\% \\
+\midrule
+Popularity & 0.0122 & 0.0081 & \\
+\bottomrule
+\end{tabular}
+\end{table}

@@ -405,6 +405,43 @@ Rank & """ + " & ".join(f"$\\alpha{{=}}{a:g}$" for a in alphas) + r""" & Train \
     macros.update(GridN=str(len(grid)), GridBestRank=str(best["rank"]), GridBestAlpha=f"{best['alpha']:g}",
                   GridBestMAP=f"{best['map@10']:.4f}", GridBestR=f"{best['recall@10']:.4f}")
 
+# Table VII: behavior weights on the validation period (06_tune_als.py on Colab, rank 32, alpha 10)
+colab_path = RES / "metrics_colab.jsonl"
+colab = [json.loads(l) for l in open(colab_path)] if colab_path.exists() else []
+wts = [r for r in colab if r["experiment"] == "als_tune" and r.get("pct") == 10 and r.get("rank") == 32
+       and r.get("alpha") == 10.0]
+if wts:
+    plain = next((r for r in wts if not r.get("weighted")), None)
+    w_lines = []
+    for r in sorted(wts, key=lambda r: (r.get("weighted"), r["w_read"], r["w_rating"], r["w_review"])):
+        d = (f"{100 * (r['map@10'] / plain['map@10'] - 1):+.1f}\\%".replace("-", "$-$")
+             if plain and r is not plain else "--")
+        w_lines.append(f"{r['w_read']:g}, {r['w_rating']:g}, {r['w_review']:g} & {r['recall@10']:.4f} & "
+                       f"{r['map@10']:.4f} & {d} \\\\")
+    cp = [r for r in colab if r["experiment"] == "popularity_tune" and r.get("pct") == 10]
+    if cp:
+        w_lines += ["\\midrule", f"Popularity & {cp[-1]['recall@10']:.4f} & {cp[-1]['map@10']:.4f} & \\\\"]
+    (GEN / "tab_weights.tex").write_text(r"""\begin{table}[t]
+\caption{Behavior-weighted confidence $1 + w_r\,\mathrm{read} + w_s\,[\mathrm{rating}\ge4] + w_v\,\mathrm{reviewed}$ (signals dated before the cutoff only). Validation period, 10\% sample, rank 32, $\alpha{=}10$, reg 0.1.}
+\label{tab:weights}
+\centering
+\scriptsize
+\begin{tabular}{lrrr}
+\toprule
+$w_r, w_s, w_v$ & R@10 & MAP@10 & $\Delta$MAP \\
+\midrule
+""" + "\n".join(w_lines) + r"""
+\bottomrule
+\end{tabular}
+\end{table}
+""")
+    if plain:
+        worst = min(r["map@10"] for r in wts if r is not plain)
+        least = max(r["map@10"] for r in wts if r is not plain)
+        macros.update(WeightsN=str(len(wts) - 1),
+                      WeightsMinDrop=f"{100 * (1 - least / plain['map@10']):.0f}",
+                      WeightsMaxDrop=f"{100 * (1 - worst / plain['map@10']):.0f}")
+
 # ---------- Figure 1: monthly shelf additions and read share (one column, same style as the EDA) ----------
 import sys
 sys.path.insert(0, str(HERE.parent / "src"))

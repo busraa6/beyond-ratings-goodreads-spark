@@ -183,7 +183,20 @@ filtresi ve değerlendirme dahil; E6'daki skorlama süreleri de böyle ölçülm
 - **%10 örneklemde** aday üretimi broadcast ile 7,3 kat, popüler 20k ile 82 kat hızlandı.
 - **Kaggle'da tuning tablosu** (rank 16/32/64 × α 1/5/10/40, doğrulama dönemi): rank önemli, α pek değil. En iyi
   sonuç rank 64, α = 1: MAP 0,0080, Recall 0,0107. Popülerlik: MAP 0,0081, Recall 0,0122.
-- **Davranış ağırlıkları** (okundu / puan / yorum) Colab'da deneniyor. Sonuçlar gelince eklenecek.
+- **Davranış ağırlıkları fayda etmedi** (Colab, doğrulama dönemi, %10, rank 32, α = 10). Güven değeri
+  `1 + w_okundu*okundu + w_puan*(puan >= 4) + w_yorum*yorumlandı`:
+
+  | Ağırlıklar (okundu, puan, yorum) | Recall@10 | MAP@10 |
+  |---|---|---|
+  | **0, 0, 0 (düz ALS)** | **0,0101** | **0,0075** |
+  | 1, 1, 1 | 0,0095 | 0,0070 |
+  | 1, 3, 3 | 0,0094 | 0,0068 |
+  | 0, 2, 4 | 0,0097 | 0,0072 |
+
+  Üç ağırlıklandırmanın hepsi düz ALS'nin altında (MAP'te %4–9 düşüş). Bu, interim'deki laptop sonucuyla da
+  uyumlu. Düz ALS hücresi Kaggle tablosundakiyle birebir aynı. Ham sayılar: `results/metrics_colab.jsonl`.
+- **LSH** %10 örneklemde Colab'ın 2 çekirdeğinde saatlerce bitmedi ve durduruldu. Poetry'de kullanıcı başına kitapların
+  ~%11'ini aday tutuyor; bu, popüler 20k adaydan çok daha fazla iş. Bu ölçekte LSH'ye gerek yok.
 
 ---
 
@@ -215,7 +228,7 @@ fayda var (bkz. bölüm 7). Final işleri için önceden görev dağılımı yok
 > **Güncelleme (14 Aralık):** Aşağıdaki plan interim teslimi öncesinde yazıldı. O zamandan beri:
 > - **Hızlı skorlama yapıldı:** Skorlama darboğazı LSH'ye gerek kalmadan çözüldü (E9).
 > - **Yeni Google Cloud projesi açılamadı:** Ölçekleme için eldeki Dataproc ölçümleri kullanılıyor.
-> - **Tuning tablosu Kaggle'da koştu.** Ağırlık tuning'i Colab'da sürüyor.
+> - **Tuning tablosu Kaggle'da, ağırlık denemesi Colab'da koştu.** Ağırlıklar fayda etmedi (E9).
 >
 > Final raporu için yeni tablolar hazır: `report/generated/tab_fast_scoring.tex` ve
 > `report/generated/tab_tune_grid.tex`.
@@ -265,6 +278,7 @@ Hepsi `Odevler/Project/` altında:
 | `kaggle/run_kaggle.py`, `kaggle/kernel-metadata.json` | Kaggle'da koşturma (Spark internetsiz kuruluyor) |
 | `colab/beyond_ratings_colab.ipynb` | Colab not defteri (sonuçlar Google Drive'a yazılıyor) |
 | `results/metrics_kaggle.jsonl`, `results/RESULTS_KAGGLE.md` | Kaggle ölçümleri ve okunur özeti (E9) |
+| `results/metrics_colab.jsonl` | Colab'daki ağırlık denemesi ve LSH koşusu (E9) |
 | `report/progress_report.tex` | Rapor. Tablolar ve şekil `report/make_assets.py` ile ölçümlerden üretiliyor |
 | `KURULUM.md`, `environment.yml` | Kendi bilgisayarında kurulum ve küçük veriyle deneme |
 | `team_brief/team_brief.pdf` | Ekip için Türkçe özet: sözlük, bileşenler, sonuçlar, "hoca sorarsa" cevapları |
