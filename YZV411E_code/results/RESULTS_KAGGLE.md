@@ -86,11 +86,37 @@ Popularity on the same period: MAP 0.0081, Recall 0.0122.
 Each model took 2,300–3,500 s in total, and 65–86% of that was Spark's scoring step. That is what led to the
 fast scoring work above.
 
-## Not done yet
+## Behavior weights (validation period, Colab)
 
-- **Behavior weights** (read / rating / review): the grid at rank 32, α 10 is running on Colab. The results go
-  to `metrics_colab.jsonl` in Google Drive and will be added here.
-- **LSH** (`src/09_lsh.py`): tested on poetry so far. With popular-candidate scoring this fast, LSH is now
-  mainly a comparison point, not a requirement.
+Raw numbers: [`metrics_colab.jsonl`](metrics_colab.jsonl) (the notebook's own output file, downloaded from Google Drive). Same
+validation setup as the grid above: 10% sample, rank 32, α = 10, reg 0.1. The confidence of a shelf addition
+is `1 + w_read*is_read + w_rating*(rating >= 4) + w_review*is_reviewed`, and a signal counts only if its
+`date_updated` is before the cutoff, so there is no leakage.
+
+| Weights (read, rating, review) | Recall@10 | MAP@10 | Change in MAP |
+|---|---|---|---|
+| **0, 0, 0 (plain implicit ALS)** | **0.01006** | **0.00748** | – |
+| 1, 1, 1 | 0.00955 | 0.00704 | −5.9% |
+| 1, 3, 3 | 0.00937 | 0.00684 | −8.6% |
+| 0, 2, 4 | 0.00975 | 0.00716 | −4.3% |
+| Popularity | 0.01222 | 0.00814 | |
+
+- **The weights do not help.** All three weightings are below plain ALS on both metrics. The least harmful one
+  (0, 2, 4) gives no weight to `is_read`. This agrees with the earlier laptop test run (weighted ALS MAP 0.0056
+  vs 0.0058 for plain ALS).
+- **A possible reason (not tested):** what we predict is the next shelf addition, and most of those are new
+  "to-read" books. Reading, rating and reviewing describe a different behavior, so giving them more weight may
+  move the model away from what it is evaluated on.
+- **Consistency check:** the plain cell (0.01006 / 0.00748) is identical to the Kaggle grid cell for rank 32,
+  α 10, so Colab and Kaggle give the same model.
+- **Cost:** training time is about the same (939–1,156 s weighted vs 954 s plain on Colab's 2 cores). Each
+  run took 6,800–7,100 s in total, and ~86% of that was Spark's scoring step, the same bottleneck as on Kaggle.
+
+## Not done
+
+- **LSH** (`src/09_lsh.py`): tested on poetry only. On the 10% sample (Colab, 2 cores) the first setting did
+  not finish in several hours and was stopped. On poetry, sign hashing kept about 11% of all books as candidates;
+  at that rate this means about 3 billion user–book pairs for 20,000 users. That is far more work than popular-candidate
+  scoring (20,000 books per user), so LSH is not needed at this scale.
 - **Popular-candidate scoring on a cluster:** not measured. Google Cloud could not be used (the free trial needed
   a prepayment), and the Dataproc numbers above come from the earlier project.
