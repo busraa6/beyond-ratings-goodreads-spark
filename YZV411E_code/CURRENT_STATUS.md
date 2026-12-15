@@ -1,5 +1,7 @@
 # Güncel durum ve bir sonraki oturum — 15 Aralık 2026
 
+**Son durum: 20k validation tamamlandı. Şimdi Goodreads_Graph_RP3beta_Test.ipynb ile sabit ayarlı test koşusuna geçiliyor; en sondaki yeni checkpoint bölümü önceki planı günceller.**
+
 Bu dosya güncel devam noktasıdır. KALDIGIMIZ_YER.md, SONRAKI_ADIM.md ve BASLANGIC_KARARI.md önceki hazırlık aşamalarını anlatır. Büşra'nın gönderdiği NEXT_STEPS.md kaynak çalışma listesidir; durumlar aşağıdaki somut çıktılarla güncellenmiştir.
 
 ## Tamamlanan işler
@@ -54,3 +56,10 @@ Graph'ın asıl `graph_rp3b_outputs.zip` arşivi devralındı. Altı orijinal do
 Önceki checkpoint `0ef6ff5` yerel olarak kaydedildi; orijinal graph arşivi bu kayda ek bir commit ile ekleniyor. Kullanıcının talimatıyla **push sona bırakıldı**. Yerel commit dosyaları kaydeder; push yapılana kadar yeni değişiklikler GitHub web sayfasında görünmez. Ham Goodreads etkileşimleri/Parquet ve çalışma ortamı bu commit'e dahil değildir.
 
 Bu oturumda OpenAI Codex kod hazırlama, test, sonuç inceleme ve dokümantasyona yardımcı oldu. Raporun AI kullanım açıklaması, kullanılan bu katkıları da kapsayacak şekilde yazarlar tarafından güncellenmeli.
+
+
+## Yeni checkpoint: 20k validation tamamlandı
+
+20.000 kitapla tüm 30.029 validation kullanıcısının altı ayarı tamamlandı. En iyi alpha=0.5, beta=0.6. Graph+popularity Recall=0.0168017, MAP=0.0123666; popularity=0.0122160 / 0.00813908. Orijinal altı çıktı, kullanıcı CSV'sinden yeniden hesaplanan ortalamalar ve kaynak kod hash'leri doğrulandı. Sonuç klasörü: results/graph/2026-12-15-p10-c20000/.
+
+**Artık 20k validation notebook'unu yeniden çalıştırma. Sıradaki dosya: kaggle/Goodreads_Graph_RP3beta_Test.ipynb.** Ayrı notebook'ta aynı input ile çalışır; seçimi gömülü olarak dondurur, testte yeni ayar seçmez. Graf, tüm p10 train dönemiyle yeniden kurulur ve uygun test kullanıcıları değerlendirilir. Graph/popularity için paired bootstrap test sonuçlarından hesaplanır; ALS paired kıyası henüz bu notebook'ta yoktur. Çıktı: graph_rp3b_test_outputs.zip. Test koşusu henüz yapılmadı. Yukarıdaki '20k validation henüz çalıştırılmadı' planı bu yeni checkpoint ile tamamlandı. Push hâlâ sona bırakıldı.

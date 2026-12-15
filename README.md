@@ -13,7 +13,8 @@ See [CURRENT_STATUS.md](YZV411E_code/CURRENT_STATUS.md) for completed pilots, re
 
 - Same-model Spark/broadcast correctness audit: ordered top-10 agrees for 100/100 sampled users; original Kaggle outputs and reproduced user-level analysis are checked in.
 - Restricted RP3beta graph pilot: 2,000 candidate books, 1,000 validation users, six settings completed. This is a validation pilot on the 10% user sample, not a full-data or heldout-test claim.
-- Next: [20k graph validation notebook](YZV411E_code/kaggle/Goodreads_Graph_RP3beta_20k.ipynb), prepared but not run.
+- The 20k graph validation grid is complete on all 30,029 eligible users in the p10 sample. Frozen choice: alpha=0.5, beta=0.6.
+- Next: [frozen-parameter graph test notebook](YZV411E_code/kaggle/Goodreads_Graph_RP3beta_Test.ipynb), prepared but not run.
 - [Graph instructions](YZV411E_code/GRAPH_CALISTIRMA.md), [Kaggle results](YZV411E_code/results/RESULTS_KAGGLE.md).
 
 ## Documents
