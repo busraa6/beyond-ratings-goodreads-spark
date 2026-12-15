@@ -68,6 +68,6 @@ Kaydedilmiş deneyi yeniden yürütmek yeni bir koşudur; eski çıktıların ü
 
 Kullanıcı/koşu sayıları, seçim dosyaları, kaynak hash'leri, tüm seçili model ortalamaları, kapsama ve bootstrap aralıkları kontrol edildi. Graph/scoring/istatistik çekirdekleri için 16 yerel birim testi geçti; Kaggle testleri sentetik graph kontrolü de içerir. Bu commit hazırlanırken yeni Spark eğitimi/graph koşusu başlatılmadı; kullanıcının gönderdiği gerçek çıktılar incelendi. Final rapor PDF'i bu aşamada derlenmedi.
 
-## Sonraki iş
+## Ekip devri
 
-Öncelik: validation'da önceden belirlenmiş ALS ayarını aynı p10 test kullanıcılarında çalıştırıp kullanıcı başına metrikleri dışarı almak; saklanan graph test CSV'siyle ID üzerinden eşleştirerek ALS–graph–popularity paired karşılaştırmasını tamamlamak. Mevcut graph testini yeniden ayarlamak veya sırf karşılaştırma için tekrar çalıştırmak gerekmiyor.
+Kullanıcı, kalan işleri arkadaşının tamamladığını bildirdi. Bu dal bizim doğrulanmış kod, notebook, orijinal arşiv ve graph test sonuçlarımızı teslim eder; aynı deneyleri tekrar başlatmaz. Arkadaşın ek sonuçlarıyla kullanıcı listeleri, zaman ayrımı ve ölçüm kapsamı eşleştirilerek rapora birleştirilmelidir. O ek dosyalar bu dalın arşiv doğrulama kapsamına dahil değildir.
