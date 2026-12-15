@@ -103,3 +103,18 @@ See [CURRENT_STATUS.md](../CURRENT_STATUS.md) for the authoritative scope and ne
 - Paired bootstrap on those 100 users: both ALS-minus-popularity confidence intervals include zero. Popular-20k contains 981/1000 exact recommendations and 731/1394 targets; there is measurable catalog exclusion.
 - Restricted RP3beta validation pilot: alpha=1, beta=0.6 was best among six settings on 1000 validation users with 2000 candidate books; Recall 0.0150855, MAP 0.0131924 versus popularity 0.0124465 / 0.00835637. This is parameter-selection performance, not a final test or ALS comparison. Source log and 14 extracted records are under graph/2026-12-14-p10-c2000/; the original graph output ZIP is still pending.
 - A separate 20k/all-validation-users notebook is prepared but has not run.
+
+
+## Frozen RP3beta test (completed 15 December 2026)
+
+The 20k validation selection alpha=0.5, beta=0.6 was held fixed for one separate p10 test run on all 28,725 eligible users.
+
+| Method | Recall@10 | MAP@10 |
+|---|---:|---:|
+| Popularity | 0.01004603 | 0.00607127 |
+| Raw restricted graph | 0.01569493 | 0.01080445 |
+| Graph + popularity fallback | 0.01570963 | 0.01080971 |
+
+For graph+fallback minus popularity, paired 95% bootstrap intervals are Recall [0.00456149, 0.00675967] and MAP [0.00399614, 0.00548831]. Both exclude zero, conditional on this fixed model and user cohort. Source CSV, all four bootstrap intervals, frozen selection and code hashes were independently checked. 173 users required fallback; all final lists have ten items.
+
+Graph preprocessing 165.13 s, similarity construction 9.07 s and evaluation 57.28 s are stage-specific timings; compare with ALS only after matching the timing protocol. Original ZIPs and full experiment provenance are linked in [EXPERIMENTS.md](../EXPERIMENTS.md). This is not a p100 graph result or a direct paired ALS comparison.
