@@ -1,0 +1,304 @@
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+26/12/14 21:41:17 WARN NativeCodeLoader: Unable to load native-hadoop library for your platform... using builtin-java classes where applicable
+spark master: local[2], default parallelism: 2
+26/12/14 21:41:30 WARN GarbageCollectionMetrics: To enable non-built-in garbage collector(s) List(G1 Concurrent GC), users should configure it(them) to spark.eventLog.gcMetrics.youngGenerationGarbageCollectors or spark.eventLog.gcMetrics.oldGenerationGarbageCollectors
+{"time": "2026-12-14T21:44:16", "experiment": "graph_prepare", "master": "local[2]", "seconds": 176.86, "peak_ram_gb": 3.42, "run_id": "45fea20b-6efe-4949-856f-74e572458453", "dataset": "interactions", "pct": 10, "phase": "validation", "cutoff": "2017-07-01", "catalog_size": 2000, "history": 200, "neighbours": 100, "block_rows": 64, "max_eval_users": 1000, "seed": 42, "variant": "restricted_graph_last_history_top_recent_catalog_top_neighbours", "python": "3.13.18", "numpy": "2.1.3", "scipy": "1.16.3", "spark": "3.5.5", "code_sha256": "b9ca248dc4579bf4651771580147e1b322154dae2df675a41cb8e940f432e174", "core_sha256": "ce0699ec6626e7ebed53f6ea50e337c1e7f129ac8f2f536047c336328efb657c", "window_days": 62, "selection_metric": "graph_plus_popularity_ap", "scope": "pilot, not full-data final experiment", "graph_edges": 2351813, "graph_user_rows": 876145, "books": 2000, "eval_users": 1000, "graph_bytes": 22319088}
+GRAPH READY: 2,351,813 edges; 2,000 books; 1,000 eval users
+RP3beta alpha=0.5, beta=0.0
+{"time": "2026-12-14T21:44:17", "experiment": "graph_build", "master": "local[2]", "seconds": 1.45, "peak_ram_gb": 3.43, "run_id": "45fea20b-6efe-4949-856f-74e572458453", "dataset": "interactions", "pct": 10, "phase": "validation", "cutoff": "2017-07-01", "catalog_size": 2000, "history": 200, "neighbours": 100, "block_rows": 64, "max_eval_users": 1000, "seed": 42, "variant": "restricted_graph_last_history_top_recent_catalog_top_neighbours", "python": "3.13.18", "numpy": "2.1.3", "scipy": "1.16.3", "spark": "3.5.5", "code_sha256": "b9ca248dc4579bf4651771580147e1b322154dae2df675a41cb8e940f432e174", "core_sha256": "ce0699ec6626e7ebed53f6ea50e337c1e7f129ac8f2f536047c336328efb657c", "window_days": 62, "selection_metric": "graph_plus_popularity_ap", "scope": "pilot, not full-data final experiment", "alpha": 0.5, "beta": 0.0, "similarity_edges": 200000, "similarity_bytes": 1608004}
+{"time": "2026-12-14T21:44:19", "experiment": "graph_evaluate", "master": "local[2]", "seconds": 0.74, "peak_ram_gb": 3.43, "run_id": "45fea20b-6efe-4949-856f-74e572458453", "dataset": "interactions", "pct": 10, "phase": "validation", "cutoff": "2017-07-01", "catalog_size": 2000, "history": 200, "neighbours": 100, "block_rows": 64, "max_eval_users": 1000, "seed": 42, "variant": "restricted_graph_last_history_top_recent_catalog_top_neighbours", "python": "3.13.18", "numpy": "2.1.3", "scipy": "1.16.3", "spark": "3.5.5", "code_sha256": "b9ca248dc4579bf4651771580147e1b322154dae2df675a41cb8e940f432e174", "core_sha256": "ce0699ec6626e7ebed53f6ea50e337c1e7f129ac8f2f536047c336328efb657c", "window_days": 62, "selection_metric": "graph_plus_popularity_ap", "scope": "pilot, not full-data final experiment", "alpha": 0.5, "beta": 0.0, "graph_recall": 0.0075522883107745405, "graph_ap": 0.007617345993953137, "graph_plus_popularity_recall": 0.0075522883107745405, "graph_plus_popularity_ap": 0.007617345993953137, "popularity_recall": 0.01244651965878365, "popularity_ap": 0.008356369047619047, "eval_users": 1000, "users_needing_fallback": 26, "users_without_graph_history": 26, "users_under_10_raw": 26, "users_under_10_filled": 0, "target_catalog_coverage": 0.23784009049234983}
+RP3beta alpha=0.5, beta=0.3
+{"time": "2026-12-14T21:44:20", "experiment": "graph_build", "master": "local[2]", "seconds": 1.45, "peak_ram_gb": 3.44, "run_id": "45fea20b-6efe-4949-856f-74e572458453", "dataset": "interactions", "pct": 10, "phase": "validation", "cutoff": "2017-07-01", "catalog_size": 2000, "history": 200, "neighbours": 100, "block_rows": 64, "max_eval_users": 1000, "seed": 42, "variant": "restricted_graph_last_history_top_recent_catalog_top_neighbours", "python": "3.13.18", "numpy": "2.1.3", "scipy": "1.16.3", "spark": "3.5.5", "code_sha256": "b9ca248dc4579bf4651771580147e1b322154dae2df675a41cb8e940f432e174", "core_sha256": "ce0699ec6626e7ebed53f6ea50e337c1e7f129ac8f2f536047c336328efb657c", "window_days": 62, "selection_metric": "graph_plus_popularity_ap", "scope": "pilot, not full-data final experiment", "alpha": 0.5, "beta": 0.3, "similarity_edges": 200000, "similarity_bytes": 1608004}
+{"time": "2026-12-14T21:44:21", "experiment": "graph_evaluate", "master": "local[2]", "seconds": 0.84, "peak_ram_gb": 3.44, "run_id": "45fea20b-6efe-4949-856f-74e572458453", "dataset": "interactions", "pct": 10, "phase": "validation", "cutoff": "2017-07-01", "catalog_size": 2000, "history": 200, "neighbours": 100, "block_rows": 64, "max_eval_users": 1000, "seed": 42, "variant": "restricted_graph_last_history_top_recent_catalog_top_neighbours", "python": "3.13.18", "numpy": "2.1.3", "scipy": "1.16.3", "spark": "3.5.5", "code_sha256": "b9ca248dc4579bf4651771580147e1b322154dae2df675a41cb8e940f432e174", "core_sha256": "ce0699ec6626e7ebed53f6ea50e337c1e7f129ac8f2f536047c336328efb657c", "window_days": 62, "selection_metric": "graph_plus_popularity_ap", "scope": "pilot, not full-data final experiment", "alpha": 0.5, "beta": 0.3, "graph_recall": 0.008746425026500266, "graph_ap": 0.008509900793650793, "graph_plus_popularity_recall": 0.008746425026500266, "graph_plus_popularity_ap": 0.008509900793650793, "popularity_recall": 0.01244651965878365, "popularity_ap": 0.008356369047619047, "eval_users": 1000, "users_needing_fallback": 26, "users_without_graph_history": 26, "users_under_10_raw": 26, "users_under_10_filled": 0, "target_catalog_coverage": 0.23784009049234983}
+RP3beta alpha=0.5, beta=0.6
+{"time": "2026-12-14T21:44:24", "experiment": "graph_build", "master": "local[2]", "seconds": 1.57, "peak_ram_gb": 3.44, "run_id": "45fea20b-6efe-4949-856f-74e572458453", "dataset": "interactions", "pct": 10, "phase": "validation", "cutoff": "2017-07-01", "catalog_size": 2000, "history": 200, "neighbours": 100, "block_rows": 64, "max_eval_users": 1000, "seed": 42, "variant": "restricted_graph_last_history_top_recent_catalog_top_neighbours", "python": "3.13.18", "numpy": "2.1.3", "scipy": "1.16.3", "spark": "3.5.5", "code_sha256": "b9ca248dc4579bf4651771580147e1b322154dae2df675a41cb8e940f432e174", "core_sha256": "ce0699ec6626e7ebed53f6ea50e337c1e7f129ac8f2f536047c336328efb657c", "window_days": 62, "selection_metric": "graph_plus_popularity_ap", "scope": "pilot, not full-data final experiment", "alpha": 0.5, "beta": 0.6, "similarity_edges": 200000, "similarity_bytes": 1608004}
+{"time": "2026-12-14T21:44:25", "experiment": "graph_evaluate", "master": "local[2]", "seconds": 0.96, "peak_ram_gb": 3.44, "run_id": "45fea20b-6efe-4949-856f-74e572458453", "dataset": "interactions", "pct": 10, "phase": "validation", "cutoff": "2017-07-01", "catalog_size": 2000, "history": 200, "neighbours": 100, "block_rows": 64, "max_eval_users": 1000, "seed": 42, "variant": "restricted_graph_last_history_top_recent_catalog_top_neighbours", "python": "3.13.18", "numpy": "2.1.3", "scipy": "1.16.3", "spark": "3.5.5", "code_sha256": "b9ca248dc4579bf4651771580147e1b322154dae2df675a41cb8e940f432e174", "core_sha256": "ce0699ec6626e7ebed53f6ea50e337c1e7f129ac8f2f536047c336328efb657c", "window_days": 62, "selection_metric": "graph_plus_popularity_ap", "scope": "pilot, not full-data final experiment", "alpha": 0.5, "beta": 0.6, "graph_recall": 0.014007609131207343, "graph_ap": 0.011771532501889646, "graph_plus_popularity_recall": 0.014007609131207343, "graph_plus_popularity_ap": 0.011771532501889646, "popularity_recall": 0.01244651965878365, "popularity_ap": 0.008356369047619047, "eval_users": 1000, "users_needing_fallback": 26, "users_without_graph_history": 26, "users_under_10_raw": 26, "users_under_10_filled": 0, "target_catalog_coverage": 0.23784009049234983}
+RP3beta alpha=1.0, beta=0.0
+{"time": "2026-12-14T21:44:26", "experiment": "graph_build", "master": "local[2]", "seconds": 1.49, "peak_ram_gb": 3.44, "run_id": "45fea20b-6efe-4949-856f-74e572458453", "dataset": "interactions", "pct": 10, "phase": "validation", "cutoff": "2017-07-01", "catalog_size": 2000, "history": 200, "neighbours": 100, "block_rows": 64, "max_eval_users": 1000, "seed": 42, "variant": "restricted_graph_last_history_top_recent_catalog_top_neighbours", "python": "3.13.18", "numpy": "2.1.3", "scipy": "1.16.3", "spark": "3.5.5", "code_sha256": "b9ca248dc4579bf4651771580147e1b322154dae2df675a41cb8e940f432e174", "core_sha256": "ce0699ec6626e7ebed53f6ea50e337c1e7f129ac8f2f536047c336328efb657c", "window_days": 62, "selection_metric": "graph_plus_popularity_ap", "scope": "pilot, not full-data final experiment", "alpha": 1.0, "beta": 0.0, "similarity_edges": 200000, "similarity_bytes": 1608004}
+{"time": "2026-12-14T21:44:27", "experiment": "graph_evaluate", "master": "local[2]", "seconds": 0.79, "peak_ram_gb": 3.44, "run_id": "45fea20b-6efe-4949-856f-74e572458453", "dataset": "interactions", "pct": 10, "phase": "validation", "cutoff": "2017-07-01", "catalog_size": 2000, "history": 200, "neighbours": 100, "block_rows": 64, "max_eval_users": 1000, "seed": 42, "variant": "restricted_graph_last_history_top_recent_catalog_top_neighbours", "python": "3.13.18", "numpy": "2.1.3", "scipy": "1.16.3", "spark": "3.5.5", "code_sha256": "b9ca248dc4579bf4651771580147e1b322154dae2df675a41cb8e940f432e174", "core_sha256": "ce0699ec6626e7ebed53f6ea50e337c1e7f129ac8f2f536047c336328efb657c", "window_days": 62, "selection_metric": "graph_plus_popularity_ap", "scope": "pilot, not full-data final experiment", "alpha": 1.0, "beta": 0.0, "graph_recall": 0.008768769725713697, "graph_ap": 0.007787255291005291, "graph_plus_popularity_recall": 0.008768769725713697, "graph_plus_popularity_ap": 0.007787255291005291, "popularity_recall": 0.01244651965878365, "popularity_ap": 0.008356369047619047, "eval_users": 1000, "users_needing_fallback": 26, "users_without_graph_history": 26, "users_under_10_raw": 26, "users_under_10_filled": 0, "target_catalog_coverage": 0.23784009049234983}
+RP3beta alpha=1.0, beta=0.3
+{"time": "2026-12-14T21:44:30", "experiment": "graph_build", "master": "local[2]", "seconds": 1.52, "peak_ram_gb": 3.44, "run_id": "45fea20b-6efe-4949-856f-74e572458453", "dataset": "interactions", "pct": 10, "phase": "validation", "cutoff": "2017-07-01", "catalog_size": 2000, "history": 200, "neighbours": 100, "block_rows": 64, "max_eval_users": 1000, "seed": 42, "variant": "restricted_graph_last_history_top_recent_catalog_top_neighbours", "python": "3.13.18", "numpy": "2.1.3", "scipy": "1.16.3", "spark": "3.5.5", "code_sha256": "b9ca248dc4579bf4651771580147e1b322154dae2df675a41cb8e940f432e174", "core_sha256": "ce0699ec6626e7ebed53f6ea50e337c1e7f129ac8f2f536047c336328efb657c", "window_days": 62, "selection_metric": "graph_plus_popularity_ap", "scope": "pilot, not full-data final experiment", "alpha": 1.0, "beta": 0.3, "similarity_edges": 200000, "similarity_bytes": 1608004}
+{"time": "2026-12-14T21:44:31", "experiment": "graph_evaluate", "master": "local[2]", "seconds": 0.86, "peak_ram_gb": 3.44, "run_id": "45fea20b-6efe-4949-856f-74e572458453", "dataset": "interactions", "pct": 10, "phase": "validation", "cutoff": "2017-07-01", "catalog_size": 2000, "history": 200, "neighbours": 100, "block_rows": 64, "max_eval_users": 1000, "seed": 42, "variant": "restricted_graph_last_history_top_recent_catalog_top_neighbours", "python": "3.13.18", "numpy": "2.1.3", "scipy": "1.16.3", "spark": "3.5.5", "code_sha256": "b9ca248dc4579bf4651771580147e1b322154dae2df675a41cb8e940f432e174", "core_sha256": "ce0699ec6626e7ebed53f6ea50e337c1e7f129ac8f2f536047c336328efb657c", "window_days": 62, "selection_metric": "graph_plus_popularity_ap", "scope": "pilot, not full-data final experiment", "alpha": 1.0, "beta": 0.3, "graph_recall": 0.011437512159402084, "graph_ap": 0.010182506613756614, "graph_plus_popularity_recall": 0.011437512159402084, "graph_plus_popularity_ap": 0.010182506613756614, "popularity_recall": 0.01244651965878365, "popularity_ap": 0.008356369047619047, "eval_users": 1000, "users_needing_fallback": 26, "users_without_graph_history": 26, "users_under_10_raw": 26, "users_under_10_filled": 0, "target_catalog_coverage": 0.23784009049234983}
+RP3beta alpha=1.0, beta=0.6
+{"time": "2026-12-14T21:44:32", "experiment": "graph_build", "master": "local[2]", "seconds": 1.49, "peak_ram_gb": 3.44, "run_id": "45fea20b-6efe-4949-856f-74e572458453", "dataset": "interactions", "pct": 10, "phase": "validation", "cutoff": "2017-07-01", "catalog_size": 2000, "history": 200, "neighbours": 100, "block_rows": 64, "max_eval_users": 1000, "seed": 42, "variant": "restricted_graph_last_history_top_recent_catalog_top_neighbours", "python": "3.13.18", "numpy": "2.1.3", "scipy": "1.16.3", "spark": "3.5.5", "code_sha256": "b9ca248dc4579bf4651771580147e1b322154dae2df675a41cb8e940f432e174", "core_sha256": "ce0699ec6626e7ebed53f6ea50e337c1e7f129ac8f2f536047c336328efb657c", "window_days": 62, "selection_metric": "graph_plus_popularity_ap", "scope": "pilot, not full-data final experiment", "alpha": 1.0, "beta": 0.6, "similarity_edges": 200000, "similarity_bytes": 1608004}
+{"time": "2026-12-14T21:44:33", "experiment": "graph_evaluate", "master": "local[2]", "seconds": 0.96, "peak_ram_gb": 3.44, "run_id": "45fea20b-6efe-4949-856f-74e572458453", "dataset": "interactions", "pct": 10, "phase": "validation", "cutoff": "2017-07-01", "catalog_size": 2000, "history": 200, "neighbours": 100, "block_rows": 64, "max_eval_users": 1000, "seed": 42, "variant": "restricted_graph_last_history_top_recent_catalog_top_neighbours", "python": "3.13.18", "numpy": "2.1.3", "scipy": "1.16.3", "spark": "3.5.5", "code_sha256": "b9ca248dc4579bf4651771580147e1b322154dae2df675a41cb8e940f432e174", "core_sha256": "ce0699ec6626e7ebed53f6ea50e337c1e7f129ac8f2f536047c336328efb657c", "window_days": 62, "selection_metric": "graph_plus_popularity_ap", "scope": "pilot, not full-data final experiment", "alpha": 1.0, "beta": 0.6, "graph_recall": 0.015085502636691792, "graph_ap": 0.013192427248677249, "graph_plus_popularity_recall": 0.015085502636691792, "graph_plus_popularity_ap": 0.013192427248677249, "popularity_recall": 0.01244651965878365, "popularity_ap": 0.008356369047619047, "eval_users": 1000, "users_needing_fallback": 26, "users_without_graph_history": 26, "users_under_10_raw": 26, "users_under_10_filled": 0, "target_catalog_coverage": 0.23784009049234983}
+{"time": "2026-12-14T21:44:33", "experiment": "graph_summary", "master": "local[2]", "run_id": "45fea20b-6efe-4949-856f-74e572458453", "dataset": "interactions", "pct": 10, "phase": "validation", "cutoff": "2017-07-01", "catalog_size": 2000, "history": 200, "neighbours": 100, "block_rows": 64, "max_eval_users": 1000, "seed": 42, "variant": "restricted_graph_last_history_top_recent_catalog_top_neighbours", "python": "3.13.18", "numpy": "2.1.3", "scipy": "1.16.3", "spark": "3.5.5", "code_sha256": "b9ca248dc4579bf4651771580147e1b322154dae2df675a41cb8e940f432e174", "core_sha256": "ce0699ec6626e7ebed53f6ea50e337c1e7f129ac8f2f536047c336328efb657c", "window_days": 62, "selection_metric": "graph_plus_popularity_ap", "scope": "pilot, not full-data final experiment", "results": [{"graph_recall": 0.0075522883107745405, "graph_ap": 0.007617345993953137, "graph_plus_popularity_recall": 0.0075522883107745405, "graph_plus_popularity_ap": 0.007617345993953137, "popularity_recall": 0.01244651965878365, "popularity_ap": 0.008356369047619047, "eval_users": 1000, "users_needing_fallback": 26, "users_without_graph_history": 26, "users_under_10_raw": 26, "users_under_10_filled": 0, "target_catalog_coverage": 0.23784009049234983, "alpha": 0.5, "beta": 0.0}, {"graph_recall": 0.008746425026500266, "graph_ap": 0.008509900793650793, "graph_plus_popularity_recall": 0.008746425026500266, "graph_plus_popularity_ap": 0.008509900793650793, "popularity_recall": 0.01244651965878365, "popularity_ap": 0.008356369047619047, "eval_users": 1000, "users_needing_fallback": 26, "users_without_graph_history": 26, "users_under_10_raw": 26, "users_under_10_filled": 0, "target_catalog_coverage": 0.23784009049234983, "alpha": 0.5, "beta": 0.3}, {"graph_recall": 0.014007609131207343, "graph_ap": 0.011771532501889646, "graph_plus_popularity_recall": 0.014007609131207343, "graph_plus_popularity_ap": 0.011771532501889646, "popularity_recall": 0.01244651965878365, "popularity_ap": 0.008356369047619047, "eval_users": 1000, "users_needing_fallback": 26, "users_without_graph_history": 26, "users_under_10_raw": 26, "users_under_10_filled": 0, "target_catalog_coverage": 0.23784009049234983, "alpha": 0.5, "beta": 0.6}, {"graph_recall": 0.008768769725713697, "graph_ap": 0.007787255291005291, "graph_plus_popularity_recall": 0.008768769725713697, "graph_plus_popularity_ap": 0.007787255291005291, "popularity_recall": 0.01244651965878365, "popularity_ap": 0.008356369047619047, "eval_users": 1000, "users_needing_fallback": 26, "users_without_graph_history": 26, "users_under_10_raw": 26, "users_under_10_filled": 0, "target_catalog_coverage": 0.23784009049234983, "alpha": 1.0, "beta": 0.0}, {"graph_recall": 0.011437512159402084, "graph_ap": 0.010182506613756614, "graph_plus_popularity_recall": 0.011437512159402084, "graph_plus_popularity_ap": 0.010182506613756614, "popularity_recall": 0.01244651965878365, "popularity_ap": 0.008356369047619047, "eval_users": 1000, "users_needing_fallback": 26, "users_without_graph_history": 26, "users_under_10_raw": 26, "users_under_10_filled": 0, "target_catalog_coverage": 0.23784009049234983, "alpha": 1.0, "beta": 0.3}, {"graph_recall": 0.015085502636691792, "graph_ap": 0.013192427248677249, "graph_plus_popularity_recall": 0.015085502636691792, "graph_plus_popularity_ap": 0.013192427248677249, "popularity_recall": 0.01244651965878365, "popularity_ap": 0.008356369047619047, "eval_users": 1000, "users_needing_fallback": 26, "users_without_graph_history": 26, "users_under_10_raw": 26, "users_under_10_filled": 0, "target_catalog_coverage": 0.23784009049234983, "alpha": 1.0, "beta": 0.6}], "chosen": {"graph_recall": 0.015085502636691792, "graph_ap": 0.013192427248677249, "graph_plus_popularity_recall": 0.015085502636691792, "graph_plus_popularity_ap": 0.013192427248677249, "popularity_recall": 0.01244651965878365, "popularity_ap": 0.008356369047619047, "eval_users": 1000, "users_needing_fallback": 26, "users_without_graph_history": 26, "users_under_10_raw": 26, "users_under_10_filled": 0, "target_catalog_coverage": 0.23784009049234983, "alpha": 1.0, "beta": 0.6}, "interpretation": "Validation selects parameters only. Raw graph and graph+popularity are distinct methods. Targets outside the candidate catalog remain in evaluation. No ALS comparison has run here."}
+{
+  "run_id": "45fea20b-6efe-4949-856f-74e572458453",
+  "dataset": "interactions",
+  "pct": 10,
+  "phase": "validation",
+  "cutoff": "2017-07-01",
+  "catalog_size": 2000,
+  "history": 200,
+  "neighbours": 100,
+  "block_rows": 64,
+  "max_eval_users": 1000,
+  "seed": 42,
+  "variant": "restricted_graph_last_history_top_recent_catalog_top_neighbours",
+  "python": "3.13.18",
+  "numpy": "2.1.3",
+  "scipy": "1.16.3",
+  "spark": "3.5.5",
+  "code_sha256": "b9ca248dc4579bf4651771580147e1b322154dae2df675a41cb8e940f432e174",
+  "core_sha256": "ce0699ec6626e7ebed53f6ea50e337c1e7f129ac8f2f536047c336328efb657c",
+  "window_days": 62,
+  "selection_metric": "graph_plus_popularity_ap",
+  "scope": "pilot, not full-data final experiment",
+  "results": [
+    {
+      "graph_recall": 0.0075522883107745405,
+      "graph_ap": 0.007617345993953137,
+      "graph_plus_popularity_recall": 0.0075522883107745405,
+      "graph_plus_popularity_ap": 0.007617345993953137,
+      "popularity_recall": 0.01244651965878365,
+      "popularity_ap": 0.008356369047619047,
+      "eval_users": 1000,
+      "users_needing_fallback": 26,
+      "users_without_graph_history": 26,
+      "users_under_10_raw": 26,
+      "users_under_10_filled": 0,
+      "target_catalog_coverage": 0.23784009049234983,
+      "alpha": 0.5,
+      "beta": 0.0
+    },
+    {
+      "graph_recall": 0.008746425026500266,
+      "graph_ap": 0.008509900793650793,
+      "graph_plus_popularity_recall": 0.008746425026500266,
+      "graph_plus_popularity_ap": 0.008509900793650793,
+      "popularity_recall": 0.01244651965878365,
+      "popularity_ap": 0.008356369047619047,
+      "eval_users": 1000,
+      "users_needing_fallback": 26,
+      "users_without_graph_history": 26,
+      "users_under_10_raw": 26,
+      "users_under_10_filled": 0,
+      "target_catalog_coverage": 0.23784009049234983,
+      "alpha": 0.5,
+      "beta": 0.3
+    },
+    {
+      "graph_recall": 0.014007609131207343,
+      "graph_ap": 0.011771532501889646,
+      "graph_plus_popularity_recall": 0.014007609131207343,
+      "graph_plus_popularity_ap": 0.011771532501889646,
+      "popularity_recall": 0.01244651965878365,
+      "popularity_ap": 0.008356369047619047,
+      "eval_users": 1000,
+      "users_needing_fallback": 26,
+      "users_without_graph_history": 26,
+      "users_under_10_raw": 26,
+      "users_under_10_filled": 0,
+      "target_catalog_coverage": 0.23784009049234983,
+      "alpha": 0.5,
+      "beta": 0.6
+    },
+    {
+      "graph_recall": 0.008768769725713697,
+      "graph_ap": 0.007787255291005291,
+      "graph_plus_popularity_recall": 0.008768769725713697,
+      "graph_plus_popularity_ap": 0.007787255291005291,
+      "popularity_recall": 0.01244651965878365,
+      "popularity_ap": 0.008356369047619047,
+      "eval_users": 1000,
+      "users_needing_fallback": 26,
+      "users_without_graph_history": 26,
+      "users_under_10_raw": 26,
+      "users_under_10_filled": 0,
+      "target_catalog_coverage": 0.23784009049234983,
+      "alpha": 1.0,
+      "beta": 0.0
+    },
+    {
+      "graph_recall": 0.011437512159402084,
+      "graph_ap": 0.010182506613756614,
+      "graph_plus_popularity_recall": 0.011437512159402084,
+      "graph_plus_popularity_ap": 0.010182506613756614,
+      "popularity_recall": 0.01244651965878365,
+      "popularity_ap": 0.008356369047619047,
+      "eval_users": 1000,
+      "users_needing_fallback": 26,
+      "users_without_graph_history": 26,
+      "users_under_10_raw": 26,
+      "users_under_10_filled": 0,
+      "target_catalog_coverage": 0.23784009049234983,
+      "alpha": 1.0,
+      "beta": 0.3
+    },
+    {
+      "graph_recall": 0.015085502636691792,
+      "graph_ap": 0.013192427248677249,
+      "graph_plus_popularity_recall": 0.015085502636691792,
+      "graph_plus_popularity_ap": 0.013192427248677249,
+      "popularity_recall": 0.01244651965878365,
+      "popularity_ap": 0.008356369047619047,
+      "eval_users": 1000,
+      "users_needing_fallback": 26,
+      "users_without_graph_history": 26,
+      "users_under_10_raw": 26,
+      "users_under_10_filled": 0,
+      "target_catalog_coverage": 0.23784009049234983,
+      "alpha": 1.0,
+      "beta": 0.6
+    }
+  ],
+  "chosen": {
+    "graph_recall": 0.015085502636691792,
+    "graph_ap": 0.013192427248677249,
+    "graph_plus_popularity_recall": 0.015085502636691792,
+    "graph_plus_popularity_ap": 0.013192427248677249,
+    "popularity_recall": 0.01244651965878365,
+    "popularity_ap": 0.008356369047619047,
+    "eval_users": 1000,
+    "users_needing_fallback": 26,
+    "users_without_graph_history": 26,
+    "users_under_10_raw": 26,
+    "users_under_10_filled": 0,
+    "target_catalog_coverage": 0.23784009049234983,
+    "alpha": 1.0,
+    "beta": 0.6
+  },
+  "interpretation": "Validation selects parameters only. Raw graph and graph+popularity are distinct methods. Targets outside the candidate catalog remain in evaluation. No ALS comparison has run here."
+}
+Exit code: 0
+Indirilecek cikti: /kaggle/working/graph_rp3b_outputs.zip
+{
+  "run_id": "45fea20b-6efe-4949-856f-74e572458453",
+  "dataset": "interactions",
+  "pct": 10,
+  "phase": "validation",
+  "cutoff": "2017-07-01",
+  "catalog_size": 2000,
+  "history": 200,
+  "neighbours": 100,
+  "block_rows": 64,
+  "max_eval_users": 1000,
+  "seed": 42,
+  "variant": "restricted_graph_last_history_top_recent_catalog_top_neighbours",
+  "python": "3.13.18",
+  "numpy": "2.1.3",
+  "scipy": "1.16.3",
+  "spark": "3.5.5",
+  "code_sha256": "b9ca248dc4579bf4651771580147e1b322154dae2df675a41cb8e940f432e174",
+  "core_sha256": "ce0699ec6626e7ebed53f6ea50e337c1e7f129ac8f2f536047c336328efb657c",
+  "window_days": 62,
+  "selection_metric": "graph_plus_popularity_ap",
+  "scope": "pilot, not full-data final experiment",
+  "results": [
+    {
+      "graph_recall": 0.0075522883107745405,
+      "graph_ap": 0.007617345993953137,
+      "graph_plus_popularity_recall": 0.0075522883107745405,
+      "graph_plus_popularity_ap": 0.007617345993953137,
+      "popularity_recall": 0.01244651965878365,
+      "popularity_ap": 0.008356369047619047,
+      "eval_users": 1000,
+      "users_needing_fallback": 26,
+      "users_without_graph_history": 26,
+      "users_under_10_raw": 26,
+      "users_under_10_filled": 0,
+      "target_catalog_coverage": 0.23784009049234983,
+      "alpha": 0.5,
+      "beta": 0.0
+    },
+    {
+      "graph_recall": 0.008746425026500266,
+      "graph_ap": 0.008509900793650793,
+      "graph_plus_popularity_recall": 0.008746425026500266,
+      "graph_plus_popularity_ap": 0.008509900793650793,
+      "popularity_recall": 0.01244651965878365,
+      "popularity_ap": 0.008356369047619047,
+      "eval_users": 1000,
+      "users_needing_fallback": 26,
+      "users_without_graph_history": 26,
+      "users_under_10_raw": 26,
+      "users_under_10_filled": 0,
+      "target_catalog_coverage": 0.23784009049234983,
+      "alpha": 0.5,
+      "beta": 0.3
+    },
+    {
+      "graph_recall": 0.014007609131207343,
+      "graph_ap": 0.011771532501889646,
+      "graph_plus_popularity_recall": 0.014007609131207343,
+      "graph_plus_popularity_ap": 0.011771532501889646,
+      "popularity_recall": 0.01244651965878365,
+      "popularity_ap": 0.008356369047619047,
+      "eval_users": 1000,
+      "users_needing_fallback": 26,
+      "users_without_graph_history": 26,
+      "users_under_10_raw": 26,
+      "users_under_10_filled": 0,
+      "target_catalog_coverage": 0.23784009049234983,
+      "alpha": 0.5,
+      "beta": 0.6
+    },
+    {
+      "graph_recall": 0.008768769725713697,
+      "graph_ap": 0.007787255291005291,
+      "graph_plus_popularity_recall": 0.008768769725713697,
+      "graph_plus_popularity_ap": 0.007787255291005291,
+      "popularity_recall": 0.01244651965878365,
+      "popularity_ap": 0.008356369047619047,
+      "eval_users": 1000,
+      "users_needing_fallback": 26,
+      "users_without_graph_history": 26,
+      "users_under_10_raw": 26,
+      "users_under_10_filled": 0,
+      "target_catalog_coverage": 0.23784009049234983,
+      "alpha": 1.0,
+      "beta": 0.0
+    },
+    {
+      "graph_recall": 0.011437512159402084,
+      "graph_ap": 0.010182506613756614,
+      "graph_plus_popularity_recall": 0.011437512159402084,
+      "graph_plus_popularity_ap": 0.010182506613756614,
+      "popularity_recall": 0.01244651965878365,
+      "popularity_ap": 0.008356369047619047,
+      "eval_users": 1000,
+      "users_needing_fallback": 26,
+      "users_without_graph_history": 26,
+      "users_under_10_raw": 26,
+      "users_under_10_filled": 0,
+      "target_catalog_coverage": 0.23784009049234983,
+      "alpha": 1.0,
+      "beta": 0.3
+    },
+    {
+      "graph_recall": 0.015085502636691792,
+      "graph_ap": 0.013192427248677249,
+      "graph_plus_popularity_recall": 0.015085502636691792,
+      "graph_plus_popularity_ap": 0.013192427248677249,
+      "popularity_recall": 0.01244651965878365,
+      "popularity_ap": 0.008356369047619047,
+      "eval_users": 1000,
+      "users_needing_fallback": 26,
+      "users_without_graph_history": 26,
+      "users_under_10_raw": 26,
+      "users_under_10_filled": 0,
+      "target_catalog_coverage": 0.23784009049234983,
+      "alpha": 1.0,
+      "beta": 0.6
+    }
+  ],
+  "chosen": {
+    "graph_recall": 0.015085502636691792,
+    "graph_ap": 0.013192427248677249,
+    "graph_plus_popularity_recall": 0.015085502636691792,
+    "graph_plus_popularity_ap": 0.013192427248677249,
+    "popularity_recall": 0.01244651965878365,
+    "popularity_ap": 0.008356369047619047,
+    "eval_users": 1000,
+    "users_needing_fallback": 26,
+    "users_without_graph_history": 26,
+    "users_under_10_raw": 26,
+    "users_under_10_filled": 0,
+    "target_catalog_coverage": 0.23784009049234983,
+    "alpha": 1.0,
+    "beta": 0.6
+  },
+  "interpretation": "Validation selects parameters only. Raw graph and graph+popularity are distinct methods. Targets outside the candidate catalog remain in evaluation. No ALS comparison has run here."
+}

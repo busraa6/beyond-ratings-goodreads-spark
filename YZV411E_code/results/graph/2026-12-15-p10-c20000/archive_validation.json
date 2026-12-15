@@ -1,0 +1,14 @@
+{
+  "source_archive": "graph_rp3b_outputs (1).zip",
+  "archive_sha256": "da179e28e48d98c77937c52709def84f93a190824a1b864b6bafa68175d98006",
+  "run_id": "f66085e0-7fa8-415a-b3c7-54437e114a28",
+  "catalog_size": 20000,
+  "eval_users": 30029,
+  "phase": "validation",
+  "code_hashes_matched": true,
+  "selected_means_reproduced": true,
+  "coverage_reproduced": true,
+  "frozen_alpha": 0.5,
+  "frozen_beta": 0.6,
+  "grid_settings": 6
+}
