@@ -22,7 +22,8 @@ faster without losing accuracy:
    sort. It returns the same top 10 as Spark (overlap@10 = 1.0 on poetry, identical Recall/MAP on the 10% sample).
 2. **Popular-candidate scoring.** This is the same method, but only over the 20,000 books added most often in
    the 62 days before the cutoff. That is 0.9% of the 2.34M books. Recall and MAP stay the same, because ALS
-   almost never recommends books outside that list.
+   almost never recommends books outside that list (98.5% of its exact top 10 lies in it, see "coverage"; the
+   lists can differ for a few users).
 
 **Full data:** 228M interactions, 291,641 test users, 2,339,248 books, ALS rank 32, α = 10. All times are in
 seconds. "Total" includes the shelf filter and the evaluation, which is what the earlier `als_exact_scoring`
@@ -68,7 +69,8 @@ Candidate generation is 7.3–7.4× faster with broadcast and 82–95× faster w
 Recall/MAP match the earlier laptop run (0.0091 / 0.0058).
 
 **Why Spark is slow here:** going from rank 16 to rank 64 made scoring only about 16% slower (1,990 s to 2,310 s), so the time does
-not go into arithmetic. It goes into Spark's block cross join, shuffle and per-block sorting.
+not go into arithmetic but into the engine around it (block cross join, shuffle, per-block sorting; not
+profiled step by step).
 
 ## Data-size curve (10 / 25 / 50 / 100%)
 
@@ -227,6 +229,42 @@ cold-start counts of the original split exactly.
 - **New users follow the trends:** popularity's MAP is about 5× higher for them than for users with history
   (0.0259 vs 0.0054). On average they add 49 books in the two test months, mostly current bestsellers.
 
+## Graph method: RP3β random walk (Gonca)
+
+Work and evidence by Gonca: code `src/13_graph_rp3b.py` and `src/rp3b_core.py` (unit tests in `tests/`), run
+notes in `GRAPH_CALISTIRMA.md` and `EXPERIMENTS.md`, original Kaggle outputs with checksums in `results/graph/`
+and `results/archives/`.
+
+**Method.** A user–book bipartite graph restricted the same way as the fast scoring: the 20,000 books added most in
+the 62 days before the cutoff, and each user's last 200 books. RP3β scores a book by a three-step random walk
+(user → book → reader → book) with transition probabilities raised to α, divided by the book's degree to the
+power β (popularity penalty); each book keeps its 100 strongest neighbours. Users with fewer than 10 graph
+recommendations are filled up with popularity (173 of 28,725 test users).
+
+**Protocol.** 10% sample. α ∈ {0.5, 1} × β ∈ {0, 0.3, 0.6} on the validation period (all 30,029 users), chosen by
+MAP@10: **α = 0.5, β = 0.6**. That setting was frozen and run once on the test set (all 28,725 users).
+
+| 10% test set | Recall@10 | MAP@10 |
+|---|---|---|
+| ALS (rank 32, α 10) | 0.00906 | 0.00583 |
+| Popularity | 0.01005 | 0.00607 |
+| ALS + popularity mix (λ 0.6) | 0.01155 | 0.00770 |
+| **Graph RP3β (α 0.5, β 0.6)** | **0.01571** | **0.01081** |
+
+- **The graph method is the best model so far:** +56% Recall and +78% MAP over popularity on the same users
+  (paired bootstrap, 2,000 resamples: Recall +0.0046 to +0.0068, MAP +0.0040 to +0.0055). It is also well ahead
+  of ALS and of the mix; that comparison is of means only, a paired test against them is not done yet.
+- **Same evaluation:** the popularity row matches ours exactly (0.01005 / 0.00607), so the rows are comparable.
+- **Cheap:** about 4 minutes in total on 2 cores (graph preparation 165 s, similarity 9 s, scoring and evaluation
+  57 s), with no model training. The candidate list holds 49.8% of the test books, as in the coverage table above.
+- **Open:** the full data; a paired test against ALS and the mix; β = 0.6 was the largest value tried, so a larger
+  β may be better (validation only).
+
+**Correctness audit (Gonca).** On one trained ALS model, Spark's `recommendForUserSubset` and the broadcast
+scoring gave identical ordered top-10 lists for 100 sampled test users, and 981 of their 1,000 exact
+recommendations lie inside the popular 20k (the full-data coverage above: 98.5%). Details in
+`results/verification/2026-12-14/`.
+
 ## Not done
 
 - **LSH** (`src/09_lsh.py`): tested on poetry only. On the 10% sample (Colab, 2 cores) the first setting did
@@ -235,4 +273,4 @@ cold-start counts of the original split exactly.
   scoring (20,000 books per user), so LSH is not needed at this scale.
 - **Popular-candidate scoring on a cluster:** not measured. Google Cloud could not be used (the free trial needed
   a prepayment), and the Dataproc numbers above come from the earlier project.
-- **Graph method (random walk RP3β):** planned next (`NEXT_STEPS.md` step 7).
+- **Graph method on the full data,** and a paired test of the graph against ALS and the mix.
