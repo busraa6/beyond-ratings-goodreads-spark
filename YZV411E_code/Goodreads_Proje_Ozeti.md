@@ -173,13 +173,16 @@ filtresi ve değerlendirme dahil; E6'daki skorlama süreleri de böyle ölçülm
 |---|---|---|---|---|---|
 | Laptop, Spark skorlama | 10 | 612 | 8781 | 0,0086 | 0,0058 |
 | Dataproc 7 worker, Spark skorlama | 28 | 466 | 5084 | 0,0085 | 0,0058 |
-| **Kaggle, broadcast** | 4 | 1843 | **2233** | 0,0085 | 0,0058 |
-| **Kaggle, popüler 20k** | 4 | 1843 | **276** | 0,0085 | 0,0058 |
+| **Kaggle, broadcast** (3 koşu ort.) | 4 | 2898 | **3735** | 0,0085 | 0,0058 |
+| **Kaggle, popüler 20k** (3 koşu ort.) | 4 | 2898 | **433** | 0,0085 | 0,0058 |
 
-- **4 çekirdekli tek makine, 28 çekirdekli cluster'dan hızlı skorluyor:** popüler 20k ile 18 kat, kesin
-  broadcast ile 2,3 kat. Doğruluk aynı.
-- **Uçtan uca** (eğitim + tüm kullanıcılara öneri): tek makinede ~35 dk, 7 worker'lı cluster'da ~93 dk.
-- **Artık darboğaz eğitim.** Eğitim cluster'da iyi ölçekleniyor (7 worker'da 8 dk, Kaggle'da 31 dk).
+- **4 çekirdekli tek makine, 28 çekirdekli cluster'dan hızlı skorluyor:** popüler 20k ile ortalama 12 kat
+  (3 koşuda 9,7–18 kat), kesin broadcast ile ortalama 1,4 kat. Doğruluk aynı.
+- **Kaggle oturumlarının hızı değişiyor:** Aynı iş bazı oturumlarda 1,9 kat yavaş koştu (nedeni bilinmiyor).
+  Aynı oturumdaki oran ise sabit: popüler 20k, broadcast'ten 8–9 kat hızlı.
+- **Uçtan uca** (eğitim + tüm kullanıcılara öneri): tek makinede ortalama ~56 dk (35–66), 7 worker'lı
+  cluster'da ~93 dk.
+- **Artık darboğaz eğitim.** Eğitim cluster'da iyi ölçekleniyor (7 worker'da 8 dk, Kaggle'da ortalama 48 dk).
 - **%10 örneklemde** aday üretimi broadcast ile 7,3 kat, popüler 20k ile 82 kat hızlandı.
 - **Kaggle'da tuning tablosu** (rank 16/32/64 × α 1/5/10/40, doğrulama dönemi): rank önemli, α pek değil. En iyi
   sonuç rank 64, α = 1: MAP 0,0080, Recall 0,0107. Popülerlik: MAP 0,0081, Recall 0,0122.
@@ -197,6 +200,32 @@ filtresi ve değerlendirme dahil; E6'daki skorlama süreleri de böyle ölçülm
   uyumlu. Düz ALS hücresi Kaggle tablosundakiyle birebir aynı. Ham sayılar: `results/metrics_colab.jsonl`.
 - **LSH** %10 örneklemde Colab'ın 2 çekirdeğinde saatlerce bitmedi ve durduruldu. Poetry'de kullanıcı başına kitapların
   ~%11'ini aday tutuyor; bu, popüler 20k adaydan çok daha fazla iş. Bu ölçekte LSH'ye gerek yok.
+
+### E10 – Ölçek eğrisi, anlamlılık testi, karışım modeli, cold-start (Aralık)
+Ayrıntılar: [results/RESULTS_KAGGLE.md](results/RESULTS_KAGGLE.md). Kaggle defterleri `beyond-ratings-curve`,
+`-repeats`, `-analysis`; cold-start laptopta.
+
+- **Veri boyutu eğrisi (%10 / 25 / 50 / 100, her boyut 3 koşu):** Popüler 20k skorlama veriyle doğrusal büyüyor
+  (%10→%50: 4,1 kat). Kesin broadcast daha hızlı büyüyor (6,5 kat), çünkü hem kullanıcı hem kitap sayısı artıyor.
+  Doğruluk her boyutta aynı. %50 örneklem tüm veriden türetildi (poetry'de sıfırdan kurulanla birebir aynı).
+- **ALS mi popülerlik mi? (eşleştirilmiş test, 291.641 kullanıcı):** Popülerliğin Recall'u daha yüksek (ALS
+  −%9,3, p = 8e−10), ALS'nin MAP'i daha yüksek (+%7,5, p = 1e−5). %10 örneklemde MAP farkı anlamlı değil.
+- **Popüler liste neden yetiyor:** En popüler 20.000 kitap (kataloğun %0,86'sı) ALS'nin ilk 10 önerisinin
+  %98,5'ini içeriyor. Ama test kitaplarının sadece %48'i bu listede: uzun kuyruğu iki yöntem de bulamıyor.
+- **ALS + popülerlik karışımı (yeni en iyi model):** İki sıralamanın ağırlıklı reciprocal-rank birleşimi;
+  ağırlık λ = 0,6 doğrulama döneminde seçildi. Tüm veride Recall 0,0113, MAP 0,0074: popülerlikten %21 / %37,
+  ALS'den %33 / %28 iyi, hepsi p < 1e−60. Ek maliyet 94 sn.
+
+  | Tüm veri | Recall@10 | MAP@10 |
+  |---|---|---|
+  | ALS | 0,0085 | 0,0058 |
+  | Popülerlik | 0,0094 | 0,0054 |
+  | **Karışım (λ = 0,6)** | **0,0113** | **0,0074** |
+
+- **Cold-start (geçmişi olmayan 5.636 kullanıcı):** Popülerlik ile Recall 0,0215, MAP 0,0259. MAP, geçmişi
+  olan kullanıcılardakinin ~5 katı: yeni kullanıcılar çoksatanları ekliyor.
+- **Sıradaki:** graf yöntemi (RP3β rastgele yürüyüş), örnek öneriler, final raporu. Liste:
+  [NEXT_STEPS.md](NEXT_STEPS.md).
 
 ---
 
@@ -229,6 +258,7 @@ fayda var (bkz. bölüm 7). Final işleri için önceden görev dağılımı yok
 > - **Hızlı skorlama yapıldı:** Skorlama darboğazı LSH'ye gerek kalmadan çözüldü (E9).
 > - **Yeni Google Cloud projesi açılamadı:** Ölçekleme için eldeki Dataproc ölçümleri kullanılıyor.
 > - **Tuning tablosu Kaggle'da, ağırlık denemesi Colab'da koştu.** Ağırlıklar fayda etmedi (E9).
+> - **Ölçek eğrisi, anlamlılık testi, ALS + popülerlik karışımı ve cold-start yapıldı (E10).** Karışım en iyi model.
 >
 > Final raporu için yeni tablolar hazır: `report/generated/tab_fast_scoring.tex` ve
 > `report/generated/tab_tune_grid.tex`.
@@ -279,6 +309,8 @@ Hepsi `Odevler/Project/` altında:
 | `colab/beyond_ratings_colab.ipynb` | Colab not defteri (sonuçlar Google Drive'a yazılıyor) |
 | `results/metrics_kaggle.jsonl`, `results/RESULTS_KAGGLE.md` | Kaggle ölçümleri ve okunur özeti (E9) |
 | `results/metrics_colab.jsonl` | Colab'daki ağırlık denemesi ve LSH koşusu (E9) |
+| `src/11_analysis.py`, `src/12_cold_start.py`, `src/topk.py` | Anlamlılık, kapsama, karışım; cold-start; ortak broadcast top-K (E10) |
+| `kaggle/push.sh`, `NEXT_STEPS.md` | Kaggle defterlerini başlatma; final öncesi yapılacaklar listesi |
 | `report/progress_report.tex` | Rapor. Tablolar ve şekil `report/make_assets.py` ile ölçümlerden üretiliyor |
 | `KURULUM.md`, `environment.yml` | Kendi bilgisayarında kurulum ve küçük veriyle deneme |
 | `team_brief/team_brief.pdf` | Ekip için Türkçe özet: sözlük, bileşenler, sonuçlar, "hoca sorarsa" cevapları |
