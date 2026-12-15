@@ -26,12 +26,12 @@ Usage: python src/10_fast_scoring.py --pct 10 --rank 64 --alpha 1 [--methods spa
 import argparse
 import time
 
-import numpy as np
 from pyspark.ml.recommendation import ALS
 from pyspark.sql import functions as F
 
 from common import executor_peak_memory, get_spark, measure, pq, set_parquet_root
 from evaluation import CUTOFF, evaluate, load_split, top_k_excluding_seen
+from topk import broadcast_topk
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--name", default="interactions")
@@ -51,6 +51,7 @@ ap.add_argument("--max-users", type=int, default=0, help="score only this many e
 ap.add_argument("--parquet-root", default=None, help="e.g. gs://bucket/parquet on Dataproc")
 ap.add_argument("--workers", type=int, default=0, help="cluster workers, recorded in metrics (0 = local)")
 ap.add_argument("--repeat", type=int, default=0, help="repeat index, recorded in metrics")
+ap.add_argument("--tag", default=None, help="campaign name recorded in metrics, e.g. curve or repeats")
 args = ap.parse_args()
 set_parquet_root(args.parquet_root)
 w = [float(x) for x in args.weights.split(",")]
@@ -71,7 +72,10 @@ n_users = users.count()
 
 base = dict(dataset=args.name, pct=args.pct, rank=args.rank, reg=args.reg, alpha=args.alpha, iters=args.iters,
             blocks=args.blocks, weighted=any(w), w_read=w[0], w_rating=w[1], w_review=w[2], workers=args.workers,
-            repeat=args.repeat, candidates=args.candidates, eval_users_scored=n_users)
+            repeat=args.repeat, candidates=args.candidates, eval_users_scored=n_users,
+            shuffle_partitions=int(spark.conf.get("spark.sql.shuffle.partitions")))
+if args.tag:
+    base["tag"] = args.tag
 
 # ---- ALS model, trained once and shared by all methods ----
 if any(w):
@@ -95,46 +99,12 @@ user_f = user_f.repartition(parts).cache()
 user_f.count()
 
 
-def _partition_to_numpy(rows):
-    """One (ids, matrix) pair per partition, so the driver receives a few numpy blocks, not 1.4M rows."""
-    ids, vecs = [], []
-    for r in rows:
-        ids.append(r[0])
-        vecs.append(r[1])
-    if ids:
-        yield np.asarray(ids, dtype=np.int32), np.asarray(vecs, dtype=np.float32)
-
-
 def broadcast_scores(book_ids):
-    """Top-`candidates` books per user by exact inner product, over the books in `book_ids` (None = all).
-
-    Uses plain RDD pickling instead of Arrow (toPandas / mapInPandas): Spark 3.5's Arrow needs Java <= 17
-    and Kaggle ships Java 21, where it fails with "DirectByteBuffer.<init>(long, int) not available".
-    """
+    """Top-`candidates` books per user by exact inner product, over the books in `book_ids` (None = all)."""
     items = model.itemFactors
     if book_ids is not None:
         items = items.join(book_ids.withColumnRenamed("book_id", "id"), "id")
-    blocks = items.select("id", "features").rdd.mapPartitions(_partition_to_numpy).collect()
-    ids = np.concatenate([b[0] for b in blocks])
-    mat = np.concatenate([b[1] for b in blocks])               # (#books, rank) float32
-    del blocks
-    bc = sc.broadcast((ids, mat))
-    c = min(args.candidates, len(ids))
-    batch = max(1, int(args.batch_mb * 1e6 / (4 * len(ids))))  # users per matrix product
-
-    def score(rows):
-        b_ids, b_mat = bc.value
-        for uid, u in _partition_to_numpy(rows):
-            for s in range(0, len(uid), batch):
-                sc_ = u[s:s + batch] @ b_mat.T                          # (batch, #books) via BLAS
-                top = np.argpartition(-sc_, c - 1, axis=1)[:, :c]       # unordered top c per user
-                vals = np.take_along_axis(sc_, top, axis=1)
-                yield from zip(np.repeat(uid[s:s + batch], c).tolist(), b_ids[top].ravel().tolist(),
-                               vals.ravel().tolist())
-
-    rdd = user_f.select("user_id", "f").rdd.mapPartitions(score)
-    out = spark.createDataFrame(rdd, "user_id int, book_id int, score float")
-    return out, bc, len(ids)
+    return broadcast_topk(spark, items, user_f, args.candidates, args.batch_mb)
 
 
 def spark_scores():

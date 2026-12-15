@@ -1,5 +1,6 @@
 """Time-based split and top-K metrics (Recall@K, MAP@K), shared by the baseline and ALS scripts."""
 from pyspark.sql import Window, functions as F
+from pyspark.sql.utils import AnalysisException
 
 from common import pq
 
@@ -46,8 +47,27 @@ def build_split(spark, name, pct, cutoff=CUTOFF):
 
 
 def load_split(spark, name, pct):
+    """Reads a saved split. If a sample split (pct < 100) was never saved but the full split was, the sample is
+    derived from the full split instead (see derive_split); this gives exactly what build_split would write."""
     p = split_path(name, pct)
-    return spark.read.parquet(f"{p}/train"), spark.read.parquet(f"{p}/test")
+    try:
+        return spark.read.parquet(f"{p}/train"), spark.read.parquet(f"{p}/test")
+    except AnalysisException:
+        if pct >= 100:
+            raise
+        print(f"split {name}_p{pct} not found: deriving it from {name}_p100", flush=True)
+        return derive_split(spark, name, pct)
+
+
+def derive_split(spark, name, pct):
+    """The pct% split from the full split. The samples are nested (same user hash), so the sample's training rows
+    are the full training rows of the sampled users. Its test rows are the full test rows of those users whose book
+    also appears in the sample's training data (build_split only keeps test books seen in training)."""
+    p = split_path(name, 100)
+    train = sample_users(spark.read.parquet(f"{p}/train"), pct)
+    test = (sample_users(spark.read.parquet(f"{p}/test"), pct)
+            .join(train.select("book_id").distinct(), "book_id", "left_semi"))
+    return train, test
 
 
 def top_k_excluding_seen(scored, train, k=10, score_col="score"):
@@ -73,3 +93,15 @@ def evaluate(recs, test, k=10):
                   F.count("*").alias("users"))
              .first())
     return {f"recall@{k}": round(r.recall, 5), f"map@{k}": round(r.map, 5), "eval_users": r.users}
+
+
+def per_user_metrics(recs, test, k=10):
+    """Recall@K and AP@K per eval user (0 for users without a hit); evaluate() is the mean of these columns."""
+    n_t = test.groupBy("user_id").agg(F.count("*").alias("n_t"))
+    hits = recs.join(test, ["user_id", "book_id"]).select("user_id", "rank")
+    w = Window.partitionBy("user_id").orderBy("rank")
+    per_user = (hits.withColumn("prec", F.row_number().over(w) / F.col("rank"))
+                    .groupBy("user_id").agg(F.count("*").alias("h"), F.sum("prec").alias("sp")))
+    return (n_t.join(per_user, "user_id", "left").fillna(0)
+               .select("user_id", (F.col("h") / F.col("n_t")).alias("recall"),
+                       (F.col("sp") / F.least(F.col("n_t"), F.lit(k))).alias("ap")))
