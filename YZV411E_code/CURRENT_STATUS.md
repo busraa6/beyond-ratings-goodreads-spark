@@ -29,11 +29,11 @@ Sparse grafın 876.145 satır indeksine sahip olması tüm kullanıcılarla eği
 - `results/verification/2026-12-14/archive_validation.json`: arşiv SHA-256, kaynak kod eşleşmesi ve yeniden üretim kontrolü.
 - `results/graph/2026-12-14-p10-c2000/`: graph'ın paylaşılan logu, ondan çıkarılan 14 tam JSON kaydı, özet ve hash'i doğrulanan kod snapshot'ları. Dosya adları bunların logdan çıkarıldığını açıkça belirtir.
 
-Graph'ın asıl `graph_rp3b_outputs.zip` arşivi henüz devralınmadı. İçindeki kullanıcı CSV'si, `graph_selection.json` ve orijinal manifest/log ayrıca alınmalı. Bunları aggregate logdan uydurarak üretmedik.
+Graph'ın asıl `graph_rp3b_outputs.zip` arşivi devralındı. Altı orijinal dosya `results/graph/2026-12-14-p10-c2000/kaggle_original/` altında saklandı. 1.000 kullanıcı satırından ortalamalar ve kapsama yeniden hesaplandı; seçilen ayarlar, kod manifesti ve önceki log eşleşti. `archive_validation.json` kontrol kaydıdır.
 
-## Yarın ilk adım
+## Sıradaki adım
 
-1. Tamamlanan 2k graph notebook'undaki `/kaggle/working/graph_rp3b_outputs.zip` dosyasını **notebook'u kapatmadan indir** ve paylaş. Doğrulama ZIP'i zaten devralındı; onu yeniden üretmek gerekmiyor.
+1. Doğrulama ve 2k graph ZIP'leri devralındı ve kontrol edildi; bunları yeniden üretmek gerekmiyor.
 2. Kaggle'a ayrı notebook olarak `kaggle/Goodreads_Graph_RP3beta_20k.ipynb` dosyasını aktar. Aynı private splits veri setini Add Input ile ekle, paket gerekiyorsa Internet açık olsun. Tamamlanan 2k notebook'u yeniden çalıştırma.
 3. Bu yeni notebook `%10 split + 20.000 kitap + tüm uygun validation kullanıcıları` için hazırlanmıştır. Alpha/beta yeniden yalnız validation'da seçilir; test klasörü açılmaz. Hücreleri sırayla çalıştır, hata olursa dur ve logu paylaş.
 4. Çıktı ve bellek/coverage kontrollerinden sonra ayarları dondur. Ardından ayrı test koşusunda graph, popularity ve aynı dönemdeki ALS'yi aynı kullanıcılarla kıyasla; kullanıcı başına paired analiz yap.
@@ -51,6 +51,6 @@ Graph'ın asıl `graph_rp3b_outputs.zip` arşivi henüz devralınmadı. İçinde
 
 ## Git checkpoint
 
-Kod, notebook, sonuç kayıtları ve bu devam notu bir yerel commit'te toplanacak. Kullanıcının talimatıyla **push sona bırakıldı**. Yerel commit dosyaları kaydeder; push yapılana kadar yeni değişiklikler GitHub web sayfasında görünmez. Ham Goodreads etkileşimleri/Parquet ve çalışma ortamı bu commit'e dahil değildir.
+Önceki checkpoint `0ef6ff5` yerel olarak kaydedildi; orijinal graph arşivi bu kayda ek bir commit ile ekleniyor. Kullanıcının talimatıyla **push sona bırakıldı**. Yerel commit dosyaları kaydeder; push yapılana kadar yeni değişiklikler GitHub web sayfasında görünmez. Ham Goodreads etkileşimleri/Parquet ve çalışma ortamı bu commit'e dahil değildir.
 
 Bu oturumda OpenAI Codex kod hazırlama, test, sonuç inceleme ve dokümantasyona yardımcı oldu. Raporun AI kullanım açıklaması, kullanılan bu katkıları da kapsayacak şekilde yazarlar tarafından güncellenmeli.

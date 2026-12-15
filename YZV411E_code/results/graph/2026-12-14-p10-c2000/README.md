@@ -8,4 +8,4 @@ Best of six validation settings: alpha=1, beta=0.6. Graph Recall@10=0.0150855, M
 
 Graph preparation: 176.86 s. Each similarity build: 1.45–1.57 s; each evaluation: 0.74–0.96 s. Keep preprocessing separate from the similarity timings. No controlled repeat or whole-data claim.
 
-Still obtain graph_rp3b_outputs.zip: original report/metrics, graph_selection.json, user-level CSV, code_manifest.json and original log were not supplied. Do not invent those files from aggregate records.
+The original graph_rp3b_outputs.zip has now been supplied. Its six files are preserved under kaggle_original/ (graph.log renamed to graph_log.txt). The 1000 user rows reproduce the chosen model means, coverage and fallback count; selection, source hashes and the previous pasted log agree. See archive_validation.json.
