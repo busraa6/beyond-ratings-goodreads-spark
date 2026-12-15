@@ -1,65 +1,47 @@
-# Güncel durum ve bir sonraki oturum — 15 Aralık 2026
+# Güncel durum — 15 Aralık 2026
 
-**Son durum: 20k validation tamamlandı. Şimdi Goodreads_Graph_RP3beta_Test.ipynb ile sabit ayarlı test koşusuna geçiliyor; en sondaki yeni checkpoint bölümü önceki planı günceller.**
+**Graph validation ve bağımsız test tamamlandı. Şimdi aynı kullanıcılarla ALS karşılaştırması eksik.** Yapılan işlerin ayrıntılı kanıtı [EXPERIMENTS.md](EXPERIMENTS.md), orijinal ZIP'ler `results/archives/`, koşu bazlı çıktı ve kaynak snapshot'ları `results/verification/` ve `results/graph/` altında.
 
-Bu dosya güncel devam noktasıdır. KALDIGIMIZ_YER.md, SONRAKI_ADIM.md ve BASLANGIC_KARARI.md önceki hazırlık aşamalarını anlatır. Büşra'nın gönderdiği NEXT_STEPS.md kaynak çalışma listesidir; durumlar aşağıdaki somut çıktılarla güncellenmiştir.
+## Tamamlandı
 
-## Tamamlanan işler
+1. Büşra'nın 31 Kaggle kaydı, hızlı scoring kodu ve rapor tabloları devralındı; ham sayılarla kontrol edildi.
+2. Aynı eğitilmiş modelde Spark/broadcast sıralı top-10, 100 test kullanıcısında birebir eşleşti.
+3. Bu 100 kullanıcı için metrik, paired bootstrap ve aday kapsama analizi yeniden üretildi. Bu bir pilot; tüm kullanıcılar adına ALS significance analizi değildir.
+4. RP3beta küçük pilotu: p10, 2k kitap, 1.000 validation kullanıcısı, altı ayar.
+5. RP3beta geniş validation: p10, 20k kitap, tüm 30.029 uygun validation kullanıcısı, altı ayar. Seçilen alpha=0.5, beta=0.6.
+6. RP3beta test: aynı seçim dondurularak tüm 28.725 p10 test kullanıcısında tek ayar çalıştırıldı. Graph/popularity paired bootstrap aralıkları sıfırın üstünde; kod ve çıktı doğrulandı.
+7. Dört orijinal ZIP ve checksum dizini yerel Git'e eklendi; hazırlık ve sonuçlar commit'lerle korunuyor. Push kullanıcı talimatıyla sona bırakıldı.
 
-| İş | Kapsam / kanıt |
-|---|---|
-| Büşra'nın yeni Kaggle sonuçlarını devralma | 31 kayıt; 12 ayarlı validation grid'i, %10 ve tam veri hızlı scoring sonuçları; sonuç tablosu ve 29 makro ham kayıtlardan kontrol edildi |
-| Aynı modelde Spark/broadcast doğrulaması | %10 split'te 22.123.742 eğitim satırı; 100 test kullanıcısında 100/100 sıralı öneri eşitliği, overlap=1, eksik liste=0, seen sızıntısı=0 |
-| Kullanıcı bazlı analiz pilotu | Aynı 100 kullanıcı; paired bootstrap ve popular-20k kapsama analizi. Orijinal ZIP devralındı, hesaplar yeniden üretildi |
-| Graph RP3beta pilotu | %10 örneklem, 2.000 aday kitap, son 200 geçmiş kitap, 100 komşu; 1.000 validation kullanıcısında altı alpha/beta denemesi başarıyla tamamlandı |
-| Yerel doğruluk kontrolleri | Scoring, kullanıcı metrikleri/bootstrap ve graph çekirdeği için toplam 16 birim testi geçti |
+## Son test sonucu
 
-## Sonuçların anlamı
+| Yöntem | Recall@10 | MAP@10 |
+|---|---:|---:|
+| Popularity | 0.01004603 | 0.00607127 |
+| Raw graph | 0.01569493 | 0.01080445 |
+| Graph + popularity fallback | 0.01570963 | 0.01080971 |
 
-Doğrulama pilotu: Spark ve broadcast aynı 100 kullanıcıya aynı sıralı ilk 10'u verdi. Bu 100 kullanıcının Recall/MAP değerleri tüm %10 veya %100 kullanıcıların sonucu olarak kullanılamaz. Mevcut koşuda hiçbir kullanıcıda 200 aday sınırı aşılmadı; adaptif artırma dalının gerçek veride zorlandığı söylenemez.
+Bu tablo yalnız p10 warm-start test grubuna aittir. 173 kullanıcıda fallback gerekli; final listelerin hepsi 10 kitap. Test sonucundan yeni parametre seçilmeyecek. Eski tüm-veri ALS kayıtları ayrı deneydir; graph için henüz %100 veri sonucu yok.
 
-Analiz pilotu: ALS-minus-popularity için hem Recall hem MAP %95 bootstrap aralığı sıfırı içeriyor. Bu pilot üstünlük göstermiyor ve eşdeğerlik kanıtı da değil. Popular-20k, 1.000 exact önerinin **981'ini**, 1.394 hedef kitabın **731'ini** kapsıyor. Beş kullanıcıda bazı exact kitaplar aday kataloğun dışında. Dolayısıyla “popüler liste hiçbir şey kaybetmiyor” denmemeli.
+## Sıradaki öncelik
 
-Graph validation pilotu: alpha=1, beta=0.6 en iyi ayar. Aynı 1.000 kullanıcıda graph Recall@10=0.0150855, MAP@10=0.0131924; popularity=0.0124465 / 0.00835637. Bu ayarın seçildiği validation grubunun sonucudur; bağımsız test üstünlüğü veya doğrudan ALS karşılaştırması değildir. 26 kullanıcıda popularity fallback gerekli. Grafın 2.000 kitabı validation hedeflerinin %23,784'ünü kapsıyor. Hazırlık 176,86 saniye; similarity oluşturma süreleri bu hazırlık süresinden ayrı.
+**ALS–graph–popularity karşılaştırmasını aynı kullanıcılarla tamamlamak.**
 
-Sparse grafın 876.145 satır indeksine sahip olması tüm kullanıcılarla eğitim yapıldığı anlamına gelmez: orijinal kullanıcı ID aralığı korunmuştur. Çalışma hâlâ %10 kullanıcı örneklemindedir.
+- ALS ayarı mevcut validation kayıtlarından, test sonucuna göre değiştirilmeden seçilecek. Eski en iyi rank-128/alpha-5 ayarı yeni rank-16/32/64 grid'inde yoktu; yalnız yeni grid'e bakıp eski sonucu yok saymayacağız.
+- Aynı 28.725 kullanıcıda ALS kullanıcı başına Recall/AP ve öneri coverage çıktısı alınacak.
+- Saklanan graph test CSV'siyle kullanıcı ID'si üzerinden eşleşmiş farklar ve güven aralıkları hesaplanacak.
+- Mevcut graph testini, 12 ayarlı ALS grid'ini ve küçük doğrulama pilotunu baştan çalıştırmak gerekmiyor.
 
-## Sonuç dosyalarının konumu
+## Sonra kalan işler, önem sırasıyla
 
-- `results/metrics_kaggle.jsonl`: Büşra'nın devralınan 31 kaydı.
-- `results/verification/2026-12-14/kaggle_original/`: kullanıcıdan gelen orijinal doğrulama ZIP'inin yedi dosyası. Log, Git'in `*.log` kuralına takılmaması için içeriği değiştirilmeden `verification_log.txt` olarak saklandı.
-- `results/verification/2026-12-14/archive_validation.json`: arşiv SHA-256, kaynak kod eşleşmesi ve yeniden üretim kontrolü.
-- `results/graph/2026-12-14-p10-c2000/`: graph'ın paylaşılan logu, ondan çıkarılan 14 tam JSON kaydı, özet ve hash'i doğrulanan kod snapshot'ları. Dosya adları bunların logdan çıkarıldığını açıkça belirtir.
+1. Tam veri hızlı scoring için iki ek kontrollü tekrar; toplam üç koşudan ortalama/std. CPU/BLAS/cache/timing kapsamı kaydedilmeli. Aynı model ve donanım ölçümlerini karıştırmama.
+2. %10/%25/%50/%100 süre eğrisi. %50 için full split'ten kullanıcı örneklenirse test hedefleri yeni train kitabı kataloğuna yeniden filtrelenmeli; yalnız satır azaltmak yeterli değil. Bu sıcak kullanıcı eğrisi cold-start analizinin yerine geçmez.
+3. Cold-start popularity değerlendirmesi. Hazır warm-start train/test split'leri soğuk kullanıcı hedeflerini içermeyebilir; gerekli ham Parquet/ayrı hedefler devralınmalı.
+4. İkincil model işleri: gerekliyse validation'da ALS+popularity karışımı. Büşra'nın bitirdiğini söylediği Colab davranış ağırlığı denemelerinin ham kayıtlarını al; aynı deneyi gereksiz tekrar başlatma.
+5. Başlık/tür içeren örnek öneriler, son tablolar/grafikler ve final rapor. LSH kapsam değişikliği ile kısıtlanmış graph varyantı açıkça anlatılmalı.
+6. Kullanıcının istediği son aşamada tüm yerel commit'leri GitHub'a push etmek. Şu an yeni commit'ler yereldir; GitHub web görünümü henüz güncellenmedi.
 
-Graph'ın asıl `graph_rp3b_outputs.zip` arşivi devralındı. Altı orijinal dosya `results/graph/2026-12-14-p10-c2000/kaggle_original/` altında saklandı. 1.000 kullanıcı satırından ortalamalar ve kapsama yeniden hesaplandı; seçilen ayarlar, kod manifesti ve önceki log eşleşti. `archive_validation.json` kontrol kaydıdır.
+## Çalışma notları
 
-## Sıradaki adım
+`NEXT_STEPS.md`, `KALDIGIMIZ_YER.md`, `SONRAKI_ADIM.md`, `BASLANGIC_KARARI.md` ve eski notebook girişleri önceki hazırlık aşamalarını belgeleyen kaynaklardır; güncel yapılacaklar bu dosyada. Tamamlanmış test notebook'unu yeniden çalıştırmak sıradaki görev değildir.
 
-1. Doğrulama ve 2k graph ZIP'leri devralındı ve kontrol edildi; bunları yeniden üretmek gerekmiyor.
-2. Kaggle'a ayrı notebook olarak `kaggle/Goodreads_Graph_RP3beta_20k.ipynb` dosyasını aktar. Aynı private splits veri setini Add Input ile ekle, paket gerekiyorsa Internet açık olsun. Tamamlanan 2k notebook'u yeniden çalıştırma.
-3. Bu yeni notebook `%10 split + 20.000 kitap + tüm uygun validation kullanıcıları` için hazırlanmıştır. Alpha/beta yeniden yalnız validation'da seçilir; test klasörü açılmaz. Hücreleri sırayla çalıştır, hata olursa dur ve logu paylaş.
-4. Çıktı ve bellek/coverage kontrollerinden sonra ayarları dondur. Ardından ayrı test koşusunda graph, popularity ve aynı dönemdeki ALS'yi aynı kullanıcılarla kıyasla; kullanıcı başına paired analiz yap.
-
-20k genişletme notebook'u hazır fakat **henüz çalıştırılmadı**. Validation grubunun tamamına geçmek, %100 veriyle çalışma anlamına gelmez.
-
-## Sonra kalan işler
-
-- Graph'ın bağımsız test değerlendirmesi ve ALS ile adil karşılaştırması.
-- %10 örneklemde tüm test kullanıcılarına genişletilmiş kalite/kapsama ve paired analiz.
-- Tam veri hızlı scoring için iki ek kontrollü tekrar (toplam üç); donanım/cache/protokol aynı tutulmalı.
-- %10/%25/%50/%100 runtime eğrisi, cold-start analizi, gerekirse validation'da ALS+popularity karışımı.
-- Büşra'nın tamamlandığını bildirdiği Colab ağırlık denemelerinin ham kayıtlarını devralma; aynı deneyi yeniden başlatma.
-- Final tablo/grafikler ve rapor. LSH'yi bırakma kararı raporda gerekçeli kapsam değişikliği olarak açıklanmalı.
-
-## Git checkpoint
-
-Önceki checkpoint `0ef6ff5` yerel olarak kaydedildi; orijinal graph arşivi bu kayda ek bir commit ile ekleniyor. Kullanıcının talimatıyla **push sona bırakıldı**. Yerel commit dosyaları kaydeder; push yapılana kadar yeni değişiklikler GitHub web sayfasında görünmez. Ham Goodreads etkileşimleri/Parquet ve çalışma ortamı bu commit'e dahil değildir.
-
-Bu oturumda OpenAI Codex kod hazırlama, test, sonuç inceleme ve dokümantasyona yardımcı oldu. Raporun AI kullanım açıklaması, kullanılan bu katkıları da kapsayacak şekilde yazarlar tarafından güncellenmeli.
-
-
-## Yeni checkpoint: 20k validation tamamlandı
-
-20.000 kitapla tüm 30.029 validation kullanıcısının altı ayarı tamamlandı. En iyi alpha=0.5, beta=0.6. Graph+popularity Recall=0.0168017, MAP=0.0123666; popularity=0.0122160 / 0.00813908. Orijinal altı çıktı, kullanıcı CSV'sinden yeniden hesaplanan ortalamalar ve kaynak kod hash'leri doğrulandı. Sonuç klasörü: results/graph/2026-12-15-p10-c20000/.
-
-**Artık 20k validation notebook'unu yeniden çalıştırma. Sıradaki dosya: kaggle/Goodreads_Graph_RP3beta_Test.ipynb.** Ayrı notebook'ta aynı input ile çalışır; seçimi gömülü olarak dondurur, testte yeni ayar seçmez. Graf, tüm p10 train dönemiyle yeniden kurulur ve uygun test kullanıcıları değerlendirilir. Graph/popularity için paired bootstrap test sonuçlarından hesaplanır; ALS paired kıyası henüz bu notebook'ta yoktur. Çıktı: graph_rp3b_test_outputs.zip. Test koşusu henüz yapılmadı. Yukarıdaki '20k validation henüz çalıştırılmadı' planı bu yeni checkpoint ile tamamlandı. Push hâlâ sona bırakıldı.
+Ham Goodreads verisi ve yerel Python ortamları Git'e eklenmedi. Orijinal arşivler çıktı dosyaları içerir. Kaynak kod snapshot'ları ve manifest'ler, hangi sürümle hangi deneyin yapıldığını gösterir. OpenAI Codex kod/test/analiz ve belge hazırlığına yardımcı oldu; final AI kullanım açıklaması bu katkıları kapsamalı.
