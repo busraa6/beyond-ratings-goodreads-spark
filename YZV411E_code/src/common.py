@@ -135,6 +135,8 @@ class RamMonitor:
 def log_metric(experiment, **fields):
     rec = {"time": datetime.now().isoformat(timespec="seconds"), "experiment": experiment,
            "master": os.environ.get("SPARK_MASTER_ACTUAL", os.environ.get("SPARK_MASTER", "local[*]")), **fields}
+    if os.environ.get("CPU_MODEL"):  # set by kaggle/run_kaggle.py
+        rec["cpu"] = os.environ["CPU_MODEL"]
     with open(RESULTS / os.environ.get("METRICS_FILE", "metrics.jsonl"), "a") as f:
         f.write(json.dumps(rec) + "\n")
     print(json.dumps(rec), flush=True)
