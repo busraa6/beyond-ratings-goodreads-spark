@@ -36,3 +36,6 @@ Thumbs.db
 .vscode/
 .idea/
 .claude/settings.local.json
+
+# Reviewed experiment outputs only; raw-data archives remain ignored.
+!YZV411E_code/results/archives/*.zip

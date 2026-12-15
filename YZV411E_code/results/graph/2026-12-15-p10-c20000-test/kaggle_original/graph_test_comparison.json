@@ -1,0 +1,73 @@
+{
+  "run_id": "5adbc4aa-4d82-41fb-8631-56ea819e0988",
+  "validation_run_id": "f66085e0-7fa8-415a-b3c7-54437e114a28",
+  "phase": "test",
+  "users": 28725,
+  "comparisons": {
+    "graph_recall": {
+      "graph_mean": 0.0156949268299408,
+      "popularity_mean": 0.010046030177549242,
+      "paired": {
+        "mean_difference": 0.005648896652391558,
+        "ci95": [
+          0.004546815196890332,
+          0.006744149242552488
+        ],
+        "interval_excludes_zero": true,
+        "users": 28725,
+        "bootstrap_repeats": 2000,
+        "seed": 42,
+        "method": "paired user resampling, percentile interval; not a p-value"
+      }
+    },
+    "graph_ap": {
+      "graph_mean": 0.010804450653355498,
+      "popularity_mean": 0.006071273831068062,
+      "paired": {
+        "mean_difference": 0.004733176822287436,
+        "ci95": [
+          0.003991958571005361,
+          0.005481460947012978
+        ],
+        "interval_excludes_zero": true,
+        "users": 28725,
+        "bootstrap_repeats": 2000,
+        "seed": 42,
+        "method": "paired user resampling, percentile interval; not a p-value"
+      }
+    },
+    "graph_plus_popularity_recall": {
+      "graph_mean": 0.015709632862511338,
+      "popularity_mean": 0.010046030177549242,
+      "paired": {
+        "mean_difference": 0.005663602684962094,
+        "ci95": [
+          0.004561486783554133,
+          0.006759670494925536
+        ],
+        "interval_excludes_zero": true,
+        "users": 28725,
+        "bootstrap_repeats": 2000,
+        "seed": 42,
+        "method": "paired user resampling, percentile interval; not a p-value"
+      }
+    },
+    "graph_plus_popularity_ap": {
+      "graph_mean": 0.010809708810513859,
+      "popularity_mean": 0.006071273831068062,
+      "paired": {
+        "mean_difference": 0.004738434979445795,
+        "ci95": [
+          0.003996137525707831,
+          0.00548830646715702
+        ],
+        "interval_excludes_zero": true,
+        "users": 28725,
+        "bootstrap_repeats": 2000,
+        "seed": 42,
+        "method": "paired user resampling, percentile interval; not a p-value"
+      }
+    }
+  },
+  "scope": "p10 warm-start test users, conditional on fixed graph; no ALS paired comparison"
+}

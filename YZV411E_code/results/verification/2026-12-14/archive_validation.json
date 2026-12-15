@@ -1,0 +1,12 @@
+{
+  "source": "User-supplied verification_outputs.zip",
+  "source_sha256": "6973451a50eb32b1d8b110deec37541c9503a20bce4dc7f19abf64354dffad42",
+  "user_rows": 100,
+  "ordered_match_users": 100,
+  "bootstrap_reproduced": true,
+  "coverage_reproduced": true,
+  "all_manifest_source_hashes_matched": true,
+  "renamed_file": {
+    "verification.log": "verification_log.txt (byte-identical, avoids repository *.log exclusion)"
+  }
+}
