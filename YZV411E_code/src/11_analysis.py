@@ -52,6 +52,12 @@ ap.add_argument("--lambda-from-validation", action="store_true",
                 help="test mode: use the lambda with the best validation MAP@10 from the metrics file")
 ap.add_argument("--val-pct", type=int, default=10, help="sample whose validation lines pick lambda")
 ap.add_argument("--bootstrap", type=int, default=1000)
+ap.add_argument("--graph-from-validation", action="store_true",
+                help="also score the RP3beta graph (graph.py) with the setting 14_graph.py picked on validation "
+                     "(graph_eval lines of sample --val-pct in the metrics file): paired tests against ALS, "
+                     "popularity and the mix, and a graph + ALS rank fusion (lambda picked on validation)")
+ap.add_argument("--examples", type=int, default=0,
+                help="write this many example users (shelf, targets, ALS/popularity/mix top 10) to results/")
 ap.add_argument("--batch-mb", type=int, default=256)
 ap.add_argument("--parquet-root", default=None)
 ap.add_argument("--workers", type=int, default=0)
@@ -64,7 +70,7 @@ if args.mode == "validation":
     base["val_start"] = args.val_start
 
 
-def best_validation_lambda():
+def best_validation_lambda(experiment="an_mix"):
     path = RESULTS / os.environ.get("METRICS_FILE", "metrics.jsonl")
     best = None
     for line in path.read_text().splitlines() if path.exists() else []:
@@ -72,12 +78,12 @@ def best_validation_lambda():
             r = json.loads(line)
         except ValueError:
             continue
-        if (r.get("experiment") == "an_mix" and r.get("mode") == "validation" and r.get("dataset") == args.name
+        if (r.get("experiment") == experiment and r.get("mode") == "validation" and r.get("dataset") == args.name
                 and r.get("pct") == args.val_pct and r.get("rank") == args.rank and r.get("alpha") == args.alpha
                 and r.get("rrf_k") == args.rrf_k and (best is None or r["map@10"] > best["map@10"])):
             best = r
     if best is None:
-        raise SystemExit("no validation an_mix lines found: run --mode validation first")
+        raise SystemExit(f"no validation {experiment} lines found: run --mode validation first")
     print(f"lambda from validation (pct {args.val_pct}): {best['lambda']} (MAP@10 {best['map@10']})", flush=True)
     return best["lambda"]
 
@@ -142,7 +148,8 @@ per_user = {"als": per_user_metrics(top10(als_r), targets).cache(),
             "popularity": per_user_metrics(top10(pop_r), targets).cache()}
 for name in per_user:
     rec = (top10(als_r) if name == "als" else top10(pop_r))
-    log_metric("an_method", method=name, **base, **evaluate(rec, targets))
+    log_metric("an_method", method=name, **base, **evaluate(rec, targets),
+               **{"distinct_books@10": rec.select("book_id").distinct().count()})
 
 
 def collect_user_metrics(df):
@@ -213,10 +220,108 @@ for lam in lambdas:
                     .filter(F.col("rank") <= 10).select("user_id", "book_id", "rank").cache())
         m["lambda"] = lam
         m.update(evaluate(recs, targets))
+        m["distinct_books@10"] = recs.select("book_id").distinct().count()
     if args.mode == "test":
         per_user["mix"] = per_user_metrics(recs, targets).cache()
         significance("mix", "popularity")
         significance("mix", "als")
-    recs.unpersist()
+    if lam != lambdas[-1]:
+        recs.unpersist()
+
+# ---- RP3beta graph (graph.py) on the same users, and graph + ALS fusion ----
+graph_r = None
+if args.graph_from_validation:
+    import graph
+    gbest = None
+    for line in (RESULTS / os.environ.get("METRICS_FILE", "metrics.jsonl")).read_text().splitlines():
+        try:
+            r = json.loads(line)
+        except ValueError:
+            continue
+        if (r.get("experiment") == "graph_eval" and r.get("mode") == "validation" and r.get("dataset") == args.name
+                and r.get("pct") == args.val_pct and (gbest is None or r["map@10"] > gbest["map@10"])):
+            gbest = r
+    if gbest is None:
+        raise SystemExit("no validation graph_eval lines: run 14_graph.py --mode validation first")
+    gcfg = {k: gbest[k] for k in ("alpha", "beta", "history", "neighbours", "catalog_size", "decay", "start")}
+    print("graph setting from validation:", gcfg, flush=True)
+    gb = {f"graph_{k}": v for k, v in gcfg.items()}
+    with measure("an_graph", **base, **gb) as m:
+        ranked = graph.popular_books(seen_rows, cutoff, 2 * gcfg["catalog_size"], args.window_days)
+        ghist = graph.recent_history(seen_rows, cutoff, gcfg["history"]).cache()
+        gmodel = graph.build_similarity(spark, ghist, ranked[:gcfg["catalog_size"]], gcfg["alpha"], gcfg["beta"],
+                                        gcfg["neighbours"], gcfg["start"])
+        ginp = graph.user_inputs(ghist, seen, users)
+        graph_r, gbc, _ = graph.recommend(spark, gmodel, ginp, gcfg["alpha"], gcfg["decay"], fallback=ranked,
+                                          k=args.candidates)
+        graph_r = graph_r.cache()
+        m["graph_rows"] = graph_r.count()
+        m.update(gmodel["stats"])
+    ghist.unpersist()
+    log_metric("an_method", method="graph", **base, **gb, **evaluate(top10(graph_r), targets),
+               **{"distinct_books@10": top10(graph_r).select("book_id").distinct().count()})
+    per_user["graph"] = per_user_metrics(top10(graph_r), targets).cache()
+    significance("graph", "popularity")
+    significance("graph", "als")
+    if "mix" in per_user:
+        significance("graph", "mix")
+    gl = [float(x) for x in args.lambdas.split(",")]
+    if args.mode == "test" and args.lambda_from_validation:
+        gl = [best_validation_lambda("an_mix_graph")]
+    both_g = (als_r.withColumnRenamed("rank", "ra")
+                   .join(graph_r.withColumnRenamed("rank", "rg"), ["user_id", "book_id"], "full_outer").cache())
+    for lam in gl:
+        with measure("an_mix_graph", **base, **gb, rrf_k=k) as m:
+            sc_ = ((1 - lam) * F.coalesce(1.0 / (k + F.col("ra")), F.lit(0.0))
+                   + lam * F.coalesce(1.0 / (k + F.col("rg")), F.lit(0.0)))
+            w = Window.partitionBy("user_id").orderBy(F.col("s").desc(), F.col("book_id"))
+            grecs = (both_g.withColumn("s", sc_).withColumn("rank", F.row_number().over(w))
+                           .filter(F.col("rank") <= 10).select("user_id", "book_id", "rank").cache())
+            m["lambda"] = lam
+            m.update(evaluate(grecs, targets))
+            m["distinct_books@10"] = grecs.select("book_id").distinct().count()
+        if args.mode == "test":
+            per_user["graph+als"] = per_user_metrics(grecs, targets).cache()
+            significance("graph+als", "graph")
+            significance("graph+als", "popularity")
+        grecs.unpersist()
+    both_g.unpersist()
+
+# ---- example users for the report: book ids only, titles are added locally (report/examples.py) ----
+if args.examples:
+    hit_users = recs.join(targets, ["user_id", "book_id"]).select("user_id").distinct()
+    shelf_n = seen.groupBy("user_id").agg(F.count("*").alias("n_shelf"))
+    # users with at least one mix hit and a typical shelf, picked by a fixed hash order (not by hand)
+    chosen = [r.user_id for r in (hit_users.join(shelf_n, "user_id").filter("n_shelf between 20 and 300")
+                                           .orderBy(F.xxhash64("user_id")).limit(args.examples).collect())]
+    cu = spark.createDataFrame([(u,) for u in chosen], "user_id int")
+    def by_user(df, order_cols):
+        out = {}
+        for r in df.join(F.broadcast(cu), "user_id").orderBy("user_id", *order_cols).collect():
+            out.setdefault(r.user_id, []).append(r.book_id)
+        return out
+
+    recent = by_user(seen_rows.select("user_id", "book_id", "date_added")
+                              .join(F.broadcast(cu), "user_id")
+                              .withColumn("r", F.row_number().over(
+                                  Window.partitionBy("user_id").orderBy(F.col("date_added").desc(), "book_id")))
+                              .filter("r <= 10"), ["r"])
+    ex = {"pct": args.pct, "mode": args.mode, "rank": args.rank, "alpha": args.alpha, "lambda": lambdas[-1],
+          "selection": "users with at least one mix hit and 20-300 shelf books, first by xxhash64(user_id)",
+          "users": []}
+    lists = {"targets": by_user(targets, ["book_id"]), "als": by_user(top10(als_r), ["rank"]),
+             "popularity": by_user(top10(pop_r), ["rank"]), "mix": by_user(recs, ["rank"])}
+    if graph_r is not None:
+        lists["graph"] = by_user(top10(graph_r), ["rank"])
+    for u in chosen:
+        ex["users"].append({"user_id": u, "recent_shelf": recent.get(u, []),
+                            **{name: lists[name].get(u, [])[:15] for name in lists}})
+    out = RESULTS / f"examples_{args.name}_p{args.pct}_{args.mode}.json"
+    out.write_text(json.dumps(ex, indent=1))
+    print(f"examples written to {out}", flush=True)
+recs.unpersist()
+if graph_r is not None:
+    graph_r.unpersist()
+    gbc.destroy()    # only now: the cached graph_r still refers to it (examples above)
 bc.destroy()
 spark.stop()
