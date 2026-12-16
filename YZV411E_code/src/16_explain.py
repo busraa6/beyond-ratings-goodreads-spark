@@ -31,6 +31,8 @@ ap.add_argument("--graph-config", required=True, help="JSON with alpha, beta, hi
 ap.add_argument("--sample", type=int, default=4000, help="test users scored for the examples")
 ap.add_argument("--keep", type=int, default=40, help="users with a hit written to the output")
 ap.add_argument("--coreaders", type=int, default=6, help="co-readers listed per strongest path")
+ap.add_argument("--users", default="", help="comma-separated test users to explain instead of the sample: "
+                "every top-10 book gets its paths and co-reader counts (output explain_<name>_p<pct>_selected.json)")
 ap.add_argument("--window-days", type=int, default=62)
 ap.add_argument("--parquet-root", default=None)
 args = ap.parse_args()
@@ -59,9 +61,13 @@ print("graph:", model["stats"], times, flush=True)
 
 # deterministic sample of test users with a mid-sized shelf (as report/examples.py's users)
 shelf_n = seen.groupBy("user_id").agg(F.countDistinct("book_id").alias("shelf_n"))
-users = (targets.select("user_id").distinct().join(shelf_n, "user_id")
-                .filter((F.col("shelf_n") >= 20) & (F.col("shelf_n") <= 300))
-                .orderBy(F.xxhash64("user_id"), "user_id").limit(args.sample).select("user_id").cache())
+chosen = [int(x) for x in args.users.split(",") if x.strip()]
+if chosen:
+    users = spark.createDataFrame([(u,) for u in chosen], "user_id int").cache()
+else:
+    users = (targets.select("user_id").distinct().join(shelf_n, "user_id")
+                    .filter((F.col("shelf_n") >= 20) & (F.col("shelf_n") <= 300))
+                    .orderBy(F.xxhash64("user_id"), "user_id").limit(args.sample).select("user_id").cache())
 inputs = graph.user_inputs(hist, seen, users).cache()
 rows = {r.user_id: r for r in inputs.collect()}
 tg = {}
@@ -70,6 +76,14 @@ for r in targets.join(users, "user_id", "left_semi").collect():
 
 S_rows, src_ids, cat_ids = model["S"], model["src_ids"], model["cat_ids"]
 alpha, decay = cfg["alpha"], cfg["decay"]
+
+
+def paths_of(sub, c, w, books_ok, r_ok, score, n=5):
+    col = sub[:, [c]].toarray().ravel()
+    contrib = w * col
+    idx = np.argsort(-contrib)[:n]
+    return [dict(source=int(books_ok[i]), recency=int(r_ok[i]), weight=float(w[i]), similarity=float(col[i]),
+                 contribution=float(contrib[i]), share=float(contrib[i] / score)) for i in idx if contrib[i] > 0]
 
 
 def explain(row):
@@ -90,6 +104,9 @@ def explain(row):
     cand = np.flatnonzero(scores > 0)
     order = cand[np.lexsort((cat_ids[cand], -scores[cand]))][:10]
     top = [dict(book_id=int(cat_ids[c]), score=float(scores[c])) for c in order]
+    if chosen:                                                  # every top-10 book with its paths
+        for t, c in zip(top, order):
+            t["paths"] = paths_of(sub, c, w, books_ok, r_ok, scores[c], 3)
     pop = [int(x) for x in ranked if x not in shelf][:10]
     targets_u = tg.get(row.user_id, set())
     hits = []
@@ -97,14 +114,8 @@ def explain(row):
         j = int(cat_ids[c])
         if j not in targets_u:
             continue
-        col = sub[:, [c]].toarray().ravel()
-        contrib = w * col
-        idx = np.argsort(-contrib)[:5]
         hits.append(dict(book_id=j, rank=rank, score=float(scores[c]),
-                         paths=[dict(source=int(books_ok[i]), recency=int(r_ok[i]), weight=float(w[i]),
-                                     similarity=float(col[i]), contribution=float(contrib[i]),
-                                     share=float(contrib[i] / scores[c]))
-                                for i in idx if contrib[i] > 0]))
+                         paths=paths_of(sub, c, w, books_ok, r_ok, scores[c])))
     return dict(user_id=int(row.user_id), shelf_size=len(shelf), targets=sorted(targets_u),
                 recent=[dict(book_id=int(x), recency=int(y), in_graph=bool(o)) for x, y, o in zip(b[:15], rr[:15], ok[:15])],
                 weights={int(x): float(z) for x, z in zip(books_ok, w)},
@@ -121,35 +132,38 @@ for uid in order_users:
         continue
     e = explain(row)
     n_scored += 1
-    if e and e["hits"]:
+    if e and (e["hits"] or chosen):
         out.append(e)
-    if len(out) >= args.keep:
+    if len(out) >= args.keep and not chosen:
         break
 print(f"scored {n_scored} users, {len(out)} with a graph hit", flush=True)
 
-# co-readers of the strongest path of each kept user's first hit
-pairs = {(e["hits"][0]["paths"][0]["source"], e["hits"][0]["book_id"]) for e in out if e["hits"][0]["paths"]}
+# co-readers: the strongest path of each kept user's first hit (+ every top-10 path with --users), one Spark job
+pairs = {(e["hits"][0]["paths"][0]["source"], e["hits"][0]["book_id"])
+         for e in out if e["hits"] and e["hits"][0]["paths"]}
+for e in out if chosen else []:
+    for t in e["graph"]:
+        pairs.update((p["source"], t["book_id"]) for p in t["paths"])
 books = sorted({x for p in pairs for x in p})
 h = hist.filter(F.col("book_id").isin(books)).select("user_id", "book_id").cache()
 readers = {r.book_id: r.n for r in h.groupBy("book_id").agg(F.count("*").alias("n")).collect()}
-hist_n = hist.groupBy("user_id").agg(F.count("*").alias("hist_n"))
-co = {}
-for i, j in pairs:
-    both = (h.filter(F.col("book_id") == i).select("user_id")
-             .join(h.filter(F.col("book_id") == j).select("user_id"), "user_id"))
-    n = both.count()
-    sample = (both.join(hist_n, "user_id").orderBy(F.xxhash64("user_id")).limit(args.coreaders).collect())
-    co[(i, j)] = dict(source=i, target=j, coreaders=n, readers_source=readers.get(i, 0),
-                      readers_target=readers.get(j, 0),
-                      sample=[dict(user_id=int(s.user_id), recent_books=int(s.hist_n)) for s in sample])
+pairs_df = spark.createDataFrame(sorted(pairs), "source int, target int")
+both = (h.withColumnRenamed("book_id", "source").join(h.withColumnRenamed("book_id", "target"), "user_id")
+         .join(pairs_df, ["source", "target"]).groupBy("source", "target").agg(F.count("*").alias("n")))
+counts = {(r.source, r.target): r.n for r in both.collect()}
+co = {(i, j): dict(source=i, target=j, coreaders=counts.get((i, j), 0), readers_source=readers.get(i, 0),
+                   readers_target=readers.get(j, 0)) for i, j in pairs}
 for e in out:
-    p = e["hits"][0]["paths"]
-    if p:
-        e["strongest_path"] = co[(p[0]["source"], e["hits"][0]["book_id"])]
+    if e["hits"] and e["hits"][0]["paths"]:
+        e["strongest_path"] = co[(e["hits"][0]["paths"][0]["source"], e["hits"][0]["book_id"])]
+    for t in e["graph"] if chosen else []:
+        for p in t["paths"]:
+            p.update(coreaders=co[(p["source"], t["book_id"])]["coreaders"],
+                     readers_source=readers.get(p["source"], 0), readers_target=readers.get(t["book_id"], 0))
 
 res = dict(setting=cfg, pct=args.pct, stats=model["stats"], times=times, users_scored=n_scored,
            users_with_hit=len(out), users=out, catalog_size=len(cat_ids))
-path = RESULTS / f"explain_{args.name}_p{args.pct}.json"
+path = RESULTS / f"explain_{args.name}_p{args.pct}{'_selected' if chosen else ''}.json"
 path.write_text(json.dumps(res, indent=1))
 times["total_seconds"] = round(time.perf_counter() - t0, 1)
 log_metric("graph_explain", dataset=args.name, pct=args.pct, **cfg, **times, users_scored=n_scored,
