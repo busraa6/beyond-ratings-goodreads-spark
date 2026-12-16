@@ -459,7 +459,7 @@ The full-data runs, the two tuning rounds and the series check that build on thi
 "Graph method: random walk RP3β (best model)" above.
 
 Work and evidence by Gonca: code `src/13_graph_rp3b.py` and `src/rp3b_core.py` (unit tests in `tests/`), run
-notes in `GRAPH_CALISTIRMA.md` and `EXPERIMENTS.md`, original Kaggle outputs with checksums in `results/graph/`
+notes in `docs/archive/GRAPH_CALISTIRMA.md` and `EXPERIMENTS.md`, original Kaggle outputs with checksums in `results/graph/`
 and `results/archives/`.
 
 **Method.** A user–book bipartite graph restricted the same way as the fast scoring: the 20,000 books added most in
@@ -484,8 +484,8 @@ MAP@10: **α = 0.5, β = 0.6**. That setting was frozen and run once on the test
 - **Same evaluation:** the popularity row matches ours exactly (0.01005 / 0.00607), so the rows are comparable.
 - **Cheap:** about 4 minutes in total on 2 cores (graph preparation 165 s, similarity 9 s, scoring and evaluation
   57 s), with no model training. The candidate list holds 49.8% of the test books, as in the coverage table above.
-- **Open:** the full data; a paired test against ALS and the mix; β = 0.6 was the largest value tried, so a larger
-  β may be better (validation only).
+- **Open at the time of the pilot, done since:** the full data, the paired tests against ALS and the mix, and a wider
+  α × β search (larger β did not help: round 2 picked β 0.5). See "Graph method: random walk RP3β (best model)" above.
 
 **Correctness audit (Gonca).** On one trained ALS model, Spark's `recommendForUserSubset` and the broadcast
 scoring gave identical ordered top-10 lists for 100 sampled test users, and 981 of their 1,000 exact

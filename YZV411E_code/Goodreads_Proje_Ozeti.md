@@ -245,7 +245,7 @@ Kod: `src/13_graph_rp3b.py`, `src/rp3b_core.py` (testler `tests/`). Ayrıntılar
 
 - **Şimdiye kadarki en iyi model:** Popülerliğe göre Recall %56, MAP %78 daha yüksek (eşleştirilmiş bootstrap
   aralıkları sıfırın üstünde). Toplam süre 2 çekirdekte ~4 dakika.
-- **Açık kalanlar:** tüm veri, ALS ve karışımla eşleştirilmiş test, daha büyük β (0,6 denenen en büyük değerdi).
+- **Pilot sırasında açık kalanlar (sonra yapıldı, E12):** tüm veri, ALS ve karışımla eşleştirilmiş test, daha geniş α × β araması (daha büyük β işe yaramadı; 2. tur β 0,5 seçti).
 - **Doğrulama (Gonca):** Aynı ALS modelinde Spark ve broadcast skorlama 100 kullanıcıda birebir aynı ilk 10
   listesini verdi.
 

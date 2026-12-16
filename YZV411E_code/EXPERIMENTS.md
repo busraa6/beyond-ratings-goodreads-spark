@@ -2,6 +2,9 @@
 
 Bu sayfa yapılan çalışmanın izini bir arada gösterir. Kaggle notebook'ları kullanıcı tarafından çalıştırıldı; kod/deney hazırlama, sentetik test ve sonuç incelemesine OpenAI Codex yardımcı oldu. Büşra'nın devralınan sonuçları ayrı kaynak olarak tutuldu. Yeni veri koşusu yapılmadan kayıtlardan daha geniş kapsamda sonuç çıkarılmadı.
 
+> **Güncelleme (16 Aralık):** Bu sayfa pilot dönemindeki kayıttır. O zaman açık olan işler (tüm veri, graph–ALS
+> eşleştirilmiş testi) sonra yapıldı: [results/RESULTS_KAGGLE.md](results/RESULTS_KAGGLE.md), "Graph method".
+
 ## Koşu dizini
 
 | Deney | Veri / değerlendirme | Durum ve kanıt |
