@@ -1,0 +1,21 @@
+\begin{table}[t]
+\caption{Test sets: ALS (exact scoring), popularity, their weighted reciprocal-rank fusion (mix, $\lambda$ chosen on the 10\% validation period only) and the RP3$\beta$ graph (setting chosen on the same validation period). Last columns: change vs.\ popularity, paired over users (full data: all differences $p<10^{-4}$; mix vs.\ either method $p<10^{-60}$; graph vs.\ any other method $p\approx 0$).}
+\label{tab:mix}
+\centering
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{llrrrr}
+\toprule
+Data & Method & R@10 & MAP@10 & $\Delta$R & $\Delta$MAP \\
+\midrule
+Full & ALS & 0.0085 & 0.0058 & -9\% & +7\% \\
+ & Popularity & 0.0094 & 0.0054 & -- & -- \\
+ & Mix ($\lambda{=}0.6$) & {0.0113} & {0.0074} & +21\% & +37\% \\
+ & Graph (RP3$\beta$) & \textbf{0.0298} & \textbf{0.0198} & +218\% & +268\% \\
+\midrule
+10\% & ALS & 0.0091 & 0.0058 & -10\% & -4\% \\
+ & Popularity & 0.0100 & 0.0061 & -- & -- \\
+ & Mix ($\lambda{=}0.6$) & {0.0115} & {0.0077} & +15\% & +27\% \\
+ & Graph (RP3$\beta$) & \textbf{0.0246} & \textbf{0.0153} & +145\% & +152\% \\
+\bottomrule
+\end{tabular}
+\end{table}
