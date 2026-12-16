@@ -21,6 +21,12 @@ PROFILE = "full"
 # Full-data settings: more shuffle partitions keep each task small enough for the heap.
 BIG = {"SPARK_SHUFFLE_PARTITIONS": "128", "SPARK_DRIVER_MEM": "22g"}
 FAST = ["--rank", "32", "--alpha", "10", "--methods", "broadcast,popular", "--catalog-sizes", "20000"]
+# The graph is built on the driver in Python (scipy), so the JVM gets less of the 30 GB than in BIG.
+GRAPH_BIG = {"SPARK_SHUFFLE_PARTITIONS": "128", "SPARK_DRIVER_MEM": "16g"}
+EXACT3 = ["--rank", "32", "--alpha", "10", "--methods", "broadcast,popular,bounded", "--catalog-sizes", "20000"]
+# Best graph setting of the "graph2" validation search (MAP@10 0.0210 on the 10% validation period).
+GRAPH2_BEST = ('{"alpha": 0.35, "beta": 0.5, "history": 50, "neighbours": 400, "catalog_size": 30000, '
+               '"decay": 15.0, "start": "all"}')
 
 # Each job is the argument list of one script, or (argument list, extra environment variables); jobs run one
 # after another and a failure does not stop the rest.
@@ -48,6 +54,53 @@ PROFILES = {
     # NEXT_STEPS.md 1: two more full-data runs (repeat 0 is the "full" run above).
     "repeats": [(["10_fast_scoring.py", "--pct", "100", *FAST, "--repeat", str(r), "--tag", "repeats"], BIG)
                 for r in (1, 2)],
+    # NEXT_STEPS.md 11 + 13: the exact "bounded" method next to broadcast and popular, in one session that runs
+    # alone (no other notebook at the same time), with the CPU model recorded.
+    "bound": [(["10_fast_scoring.py", "--pct", str(p), *EXACT3, "--repeat", "3", "--tag", "solo"], BIG)
+              for p in (10, 100)],
+    # NEXT_STEPS.md 14: the same 10% job on 1, 2 and 4 cores (start after "bound" has finished).
+    # Then, after the timed jobs: the same analysis for the tuned setting rank 64, alpha 1 (NEXT_STEPS.md 15;
+    # its lambda is picked on validation inside this notebook).
+    "cores": [(["10_fast_scoring.py", "--pct", "10", *EXACT3, "--tag", "cores"],
+               dict(BIG, SPARK_MASTER=f"local[{n}]")) for n in (1, 2, 4)] + [
+        ["11_analysis.py", "--pct", "10", "--mode", "validation", "--rank", "64", "--alpha", "1"],
+        ["11_analysis.py", "--pct", "10", "--mode", "test", "--rank", "64", "--alpha", "1", "--lambda-from-validation"],
+    ],
+    # NEXT_STEPS.md 7 (graph, after Gonca's 10% pilot): a wider validation search at 10% (alpha x beta, then
+    # neighbours, history, recency decay, catalog size, walk start), the chosen setting on the 10% and full test
+    # sets (the full one timed stage by stage), then the paired comparison with ALS, popularity and the mix plus
+    # a graph + ALS fusion on the full data, and example users for the report (NEXT_STEPS.md 8).
+    # Run alone: the full-data graph run is a timing measurement.
+    "graph": [
+        ["14_graph.py", "--pct", "10", "--mode", "validation"],
+        ["14_graph.py", "--pct", "10", "--mode", "test", "--from-validation"],
+        (["14_graph.py", "--pct", "100", "--mode", "test", "--from-validation"], GRAPH_BIG),
+        ["11_analysis.py", "--pct", "10", "--mode", "validation", "--graph-from-validation"],
+        (["11_analysis.py", "--pct", "100", "--mode", "test", "--lambda-from-validation", "--graph-from-validation",
+          "--examples", "5"], BIG),    # ALS on the full data needs the bigger JVM (peak 24 GB)
+    ],
+    # Graph round 2 (after "graph" and "cores"): round 1 picked alpha 0.5 and history 50, both at the edge of the
+    # grid, so search around them (the round-1 best is in this grid, so this notebook's best is never worse), test
+    # the best once more on 10% and the full data (a second full timing), then the series check (15_series.py:
+    # how much of the graph's gain is "next book of a series", a series rule, graph + series fusion).
+    "graph2": [
+        ["14_graph.py", "--pct", "10", "--mode", "validation", "--alphas", "0.25,0.35,0.5", "--betas", "0.5,0.6,0.7",
+         "--history", "50", "--neighbours", "200", "--decay", "30", "--start", "all",
+         "--search", "history=20,30,75;decay=15,60;neighbours=400;catalog_size=10000,30000"],
+        ["14_graph.py", "--pct", "10", "--mode", "test", "--from-validation"],
+        (["14_graph.py", "--pct", "100", "--mode", "test", "--from-validation"], GRAPH_BIG),
+        ["15_series.py", "--pct", "10", "--mode", "validation"],
+        ["15_series.py", "--pct", "10", "--mode", "test", "--lambda-from-validation"],
+        (["15_series.py", "--pct", "100", "--mode", "test", "--lambda-from-validation"], GRAPH_BIG),
+    ],
+    # The series steps of "graph2" again: there they stopped at once because Kaggle had unpacked book_series.csv.gz
+    # to book_series.csv. A new notebook starts with an empty metrics file, so the graph2 best setting is given.
+    "series": [
+        ["15_series.py", "--pct", "10", "--mode", "validation", "--graph-config", GRAPH2_BEST],
+        ["15_series.py", "--pct", "10", "--mode", "test", "--lambda-from-validation", "--graph-config", GRAPH2_BEST],
+        (["15_series.py", "--pct", "100", "--mode", "test", "--lambda-from-validation", "--graph-config", GRAPH2_BEST],
+         GRAPH_BIG),
+    ],
 }
 JOBS = PROFILES[PROFILE]
 
