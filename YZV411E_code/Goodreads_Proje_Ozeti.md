@@ -210,7 +210,7 @@ Ayrıntılar: [results/RESULTS_KAGGLE.md](results/RESULTS_KAGGLE.md). Kaggle def
   Doğruluk her boyutta aynı. %50 örneklem tüm veriden türetildi (poetry'de sıfırdan kurulanla birebir aynı).
 - **ALS mi popülerlik mi? (eşleştirilmiş test, 291.641 kullanıcı):** Popülerliğin Recall'u daha yüksek (ALS
   −%9,3, p = 8e−10), ALS'nin MAP'i daha yüksek (+%7,5, p = 1e−5). %10 örneklemde MAP farkı anlamlı değil.
-- **Popüler liste neden yetiyor:** En popüler 20.000 kitap (kataloğun %0,86'sı) ALS'nin ilk 10 önerisinin
+- **Popüler liste neden yetiyor:** En popüler 20.000 kitap (kataloğun %0,85'sı) ALS'nin ilk 10 önerisinin
   %98,5'ini içeriyor. Ama test kitaplarının sadece %48'i bu listede: uzun kuyruğu iki yöntem de bulamıyor.
 - **ALS + popülerlik karışımı (yeni en iyi model):** İki sıralamanın ağırlıklı reciprocal-rank birleşimi;
   ağırlık λ = 0,6 doğrulama döneminde seçildi. Tüm veride Recall 0,0113, MAP 0,0074: popülerlikten %21 / %37,
@@ -245,9 +245,49 @@ Kod: `src/13_graph_rp3b.py`, `src/rp3b_core.py` (testler `tests/`). Ayrıntılar
 
 - **Şimdiye kadarki en iyi model:** Popülerliğe göre Recall %56, MAP %78 daha yüksek (eşleştirilmiş bootstrap
   aralıkları sıfırın üstünde). Toplam süre 2 çekirdekte ~4 dakika.
-- **Açık kalanlar:** tüm veri, ALS ve karışımla eşleştirilmiş test, daha büyük β (0,6 denenen en büyük değerdi).
+- **Pilot sırasında açık kalanlar (sonra yapıldı, E12):** tüm veri, ALS ve karışımla eşleştirilmiş test, daha geniş α × β araması (daha büyük β işe yaramadı; 2. tur β 0,5 seçti).
 - **Doğrulama (Gonca):** Aynı ALS modelinde Spark ve broadcast skorlama 100 kullanıcıda birebir aynı ilk 10
   listesini verdi.
+
+### E12 – Graf yöntemi (RP3β) tüm veride: en iyi model (Aralık)
+Gonca'nın %10 pilotu (E11) `src/graph.py` + `src/14_graph.py` ile tüm veriye ölçeklendi. Kaggle defteri
+`beyond-ratings-graph`; ayrıntılar: [results/RESULTS_KAGGLE.md](results/RESULTS_KAGGLE.md), "Graph method".
+
+- **Ne değişti:**
+  - Benzerlik matrisi sürücüde (scipy) bir kez kuruluyor. Skorlama ve raf filtresi Spark worker'larında yapılıyor:
+    pilot tüm rafları sürücüye topluyordu, bu 291 bin kullanıcıda belleğe sığmaz.
+  - İki yeni seçenek var. Yürüyüş kullanıcının herhangi bir son kitabından başlayabiliyor. Son kitaplar daha ağır
+    sayılıyor (yarı ömür 30 kitap).
+- **Ayar (doğrulama dönemi, %10):** α 0,5, β 0,6 (pilotla aynı), 200 komşu. Kullanıcının **sadece son 50 kitabı**
+  kullanılıyor ve yürüyüş her kitaptan başlıyor. Doğrulama MAP'i pilot ayara göre **%40 daha yüksek**. En büyük
+  kazanç son kitaplardan geliyor: son haftalarda okunanlar, tüm raftan çok daha iyi tahmin ediyor.
+- **Tüm veride sonuç (291.641 kullanıcı, eşleştirilmiş testler, hepsi p ≈ 0):**
+
+  | Tüm veri | Recall@10 | MAP@10 | Farklı kitap |
+  |---|---|---|---|
+  | Popülerlik | 0,0094 | 0,0054 | 71 |
+  | ALS | 0,0085 | 0,0058 | 9.040 |
+  | Karışım ALS + popülerlik | 0,0113 | 0,0074 | |
+  | **Graf (RP3β)** | **0,0298** | **0,0198** | **19.220** |
+
+  Recall popülerliğe göre +%218, ALS'ye göre +%250, karışıma göre +%163. Graf + ALS birleşiminde doğrulama
+  "sadece graf"ı seçti: ALS bir şey eklemiyor.
+- **Hız:** Tüm akış 623 sn: son 50 kitap ve raflar 308 sn, graf kurulumu 126 sn, skorlama 171 sn. ALS'de yalnızca
+  eğitim 1.972–2.942 sn sürüyor. Graf 3,5–5 kat daha hızlı ve 3 kat daha isabetli. En yüksek bellek 14 GB.
+- **Neden bu kadar iyi:** Örnek kullanıcılarda graf çoğunlukla **okunan serinin sonraki kitaplarını** öneriyor
+  (Y: The Last Man 2–5, Persepolis 2).
+- **Seri kontrolü (`beyond-ratings-series`, tüm veri):** Veri setinin seri id'leri ciltleri birbirine bağlamıyor,
+  bu yüzden seriler (seri adı, ilk yazar) ile yeniden kuruldu: 82.922 seri. Test kitaplarının %11'i,
+  kullanıcının başladığı bir serinin devamı.
+  - Model kullanmayan basit bir "serinin okunmamış kitapları" kuralı popülerliği, ALS'yi ve karışımı geçiyor
+    (Recall 0,0197, MAP 0,0165).
+  - Grafın isabetlerinin %37'si seri devamı. Ama seri kitapları tamamen çıkarılınca bile graf popülerliğin
+    +%123 / +%146 üstünde ve isabetlerinin %78'ini koruyor. Kazanç sadece seriden gelmiyor.
+  - Graf + seri kuralı (λ 0,3): Recall 0,0313, MAP 0,0220 (+%2,5 / +%4,6, p < 1e−14).
+- **İkinci ayar turu (`beyond-ratings-graph2`, 16 Aralık):** α 0,35, β 0,5, yarı ömür 15 kitap, 400 komşu,
+  30 bin hedef kitap. Doğrulama MAP'i 0,0173 → 0,0210 (+%21). %10 testinde MAP +%23. Tüm veride ise kazanç küçük:
+  Recall 0,0306 (+%2,6), MAP 0,0210 (+%6,2). Bu tur 1.094 sn sürdü (matris daha büyük). Yine de ALS'den 2–3 kat
+  hızlı. Örneklemde ayarlanan değerler tüm veriye ancak kısmen taşınıyor; ayar burada bitiyor.
 
 ---
 
@@ -282,6 +322,11 @@ fayda var (bkz. bölüm 7). Final işleri için önceden görev dağılımı yok
 > - **Tuning tablosu Kaggle'da, ağırlık denemesi Colab'da koştu.** Ağırlıklar fayda etmedi (E9).
 > - **Ölçek eğrisi, anlamlılık testi, ALS + popülerlik karışımı ve cold-start yapıldı (E10).**
 > - **Graf yöntemi RP3β %10'da en iyi model (E11, Gonca).**
+> - **Graf yöntemi (RP3β) tüm veride koştu ve en iyi model oldu (E12):** popülerliğin ~3 katı Recall, ALS'den hızlı.
+> - **Çekirdek ölçeklemesi (16 Aralık):** %10 işi 1 → 2 çekirdekte 1,4–1,9× hızlandı, 2 → 4'te hızlanmadı
+>   (Kaggle'ın 4 vCPU'su büyük olasılıkla 2 fiziksel çekirdek). Hız kazancı yöntemden geliyor, çekirdekten değil.
+> - **Rank 64, α 1 ALS** de popülerlikten anlamlı farklı değil; karışımı rank 32 karışımıyla hemen hemen aynı, 2× eğitim süresiyle.
+>   Raporda rank 32, α 10 kalıyor.
 >
 > Final raporu için yeni tablolar hazır: `report/generated/tab_fast_scoring.tex` ve
 > `report/generated/tab_tune_grid.tex`.

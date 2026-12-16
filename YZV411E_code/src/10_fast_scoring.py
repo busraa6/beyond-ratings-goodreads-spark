@@ -9,6 +9,10 @@ Methods (--methods, comma list):
   broadcast  Exact scoring without shuffle: the book factors (#books x rank floats, e.g. 1.4M x 32 = 180 MB)
              are broadcast once to every worker; each worker scores its users with numpy matrix products
              (BLAS) and keeps the top candidates with argpartition.
+  bounded    Exact like broadcast, but mostly as cheap as popular: the popular N books are scored for everyone,
+             and rare books only for users where the bound |user| |book| says one could still enter their top 10
+             unseen books (topk.bounded_top_unseen). The shelf filter runs inside the worker. Reports how many
+             users needed rare books and how many rare books were scored.
   popular    Like broadcast, but only over the N books added most often in the --window-days before the
              cutoff (--catalog-sizes, e.g. 20000,50000). On the 10% split the top 50k recent books
              (3.6% of the catalog) contain 62% of all test books.
@@ -31,7 +35,7 @@ from pyspark.sql import functions as F
 
 from common import executor_peak_memory, get_spark, measure, pq, set_parquet_root
 from evaluation import CUTOFF, evaluate, load_split, top_k_excluding_seen
-from topk import broadcast_topk
+from topk import bounded_top_unseen, broadcast_topk
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--name", default="interactions")
@@ -107,49 +111,80 @@ def broadcast_scores(book_ids):
     return broadcast_topk(spark, items, user_f, args.candidates, args.batch_mb)
 
 
+def bounded_recs(book_ids):
+    """Exact top 10 unseen books over all books: popular books first, rare books only where the norm bound
+    allows. The shelves travel with the users, so the shelf filter happens in the worker (no join with train)."""
+    shelf = train.groupBy("user_id").agg(F.collect_list("book_id").alias("shelf"))
+    users_s = user_f.join(shelf, "user_id", "left")
+    return bounded_top_unseen(spark, model.itemFactors, book_ids, users_s, 10, args.batch_mb)
+
+
 def spark_scores():
     return (model.recommendForUserSubset(users, args.candidates)
                  .select("user_id", F.explode("recommendations").alias("r"))
                  .select("user_id", F.col("r.book_id").alias("book_id"), F.col("r.rating").alias("score")))
 
 
-def run(method, make, **extra):
+def run(method, make, keep=False, filtered=False, **extra):
     """Times candidate generation (score_seconds) and the full method incl. shelf filter and evaluation."""
     global exact_top
     cfg = dict(base, method=method, **extra)
     print(f"--- {method} {extra}", flush=True)
     with measure("fast_scoring", **cfg) as m:
         t0 = time.perf_counter()
-        cand, bc, n_books = make()
+        made = make()
+        cand, bc, n_books = made[:3]
         cand = cand.cache()
         m["candidate_rows"] = cand.count()
         m["score_seconds"] = round(time.perf_counter() - t0, 2)
         m["books_scored"] = n_books
-        recs = top_k_excluding_seen(cand, train).cache()
+        if len(made) > 3:
+            m.update(made[3]())
+        # filtered: make() already returned the top 10 unseen books (user_id, book_id, rank)
+        recs = cand if filtered else top_k_excluding_seen(cand, train).cache()
         m.update(evaluate(recs, test))
+        m["distinct_books@10"] = recs.select("book_id").distinct().count()   # catalog coverage
         if exact_top is not None:
             m["overlap@10"] = round(recs.join(exact_top, ["user_id", "book_id"]).count() / max(exact_top.count(), 1), 4)
         if args.workers:
             m["_post"] = lambda: executor_peak_memory(spark)
-    cand.unpersist()
+    if not filtered:
+        cand.unpersist()
     if bc is not None:
-        bc.destroy()
+        if keep:   # recs stays cached and its plan still refers to the broadcast: destroy it at the end
+            kept.append(bc)
+        else:
+            bc.destroy()
     return recs
 
 
 exact_top = None
+kept = []
 methods = [x.strip() for x in args.methods.split(",") if x.strip()]
 for method in methods:
     if method == "spark":
         exact_top = run("spark", lambda: (spark_scores(), None, None))
     elif method == "broadcast":
-        run("broadcast", lambda: broadcast_scores(None)).unpersist()
+        recs = run("broadcast", lambda: broadcast_scores(None), keep=exact_top is None)
+        if exact_top is None:
+            exact_top = recs          # exact top 10: later methods report their overlap with it
+        else:
+            recs.unpersist()
     elif method == "popular":
         recent = (train.filter(F.col("date_added") >= F.date_sub(F.lit(CUTOFF), args.window_days))
                        .groupBy("book_id").agg(F.count("*").alias("c")).cache())
         for n in [int(x) for x in args.catalog_sizes.split(",")]:
             top_n = recent.orderBy(F.col("c").desc(), F.col("book_id")).limit(n).select("book_id")
             run("popular", lambda: broadcast_scores(top_n), catalog_size=n, window_days=args.window_days).unpersist()
+    elif method == "bounded":
+        recent = (train.filter(F.col("date_added") >= F.date_sub(F.lit(CUTOFF), args.window_days))
+                       .groupBy("book_id").agg(F.count("*").alias("c")).cache())
+        for n in [int(x) for x in args.catalog_sizes.split(",")]:
+            top_n = recent.orderBy(F.col("c").desc(), F.col("book_id")).limit(n).select("book_id")
+            run("bounded", lambda: bounded_recs(top_n), filtered=True, catalog_size=n,
+                window_days=args.window_days).unpersist()
     else:
         raise SystemExit(f"unknown method {method}")
+for b in kept:
+    b.destroy()
 spark.stop()
