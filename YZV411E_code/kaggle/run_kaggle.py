@@ -101,6 +101,11 @@ PROFILES = {
         (["15_series.py", "--pct", "100", "--mode", "test", "--lambda-from-validation", "--graph-config", GRAPH2_BEST],
          GRAPH_BIG),
     ],
+    # Presentation: the final graph setting on the full data, explained for real test users (which recent books
+    # led to each hit, and how many co-readers connect them). Not a timing run.
+    "explain": [
+        (["16_explain.py", "--pct", "100", "--graph-config", GRAPH2_BEST], GRAPH_BIG),
+    ],
 }
 JOBS = PROFILES[PROFILE]
 
