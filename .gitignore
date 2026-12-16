@@ -39,3 +39,4 @@ Thumbs.db
 
 # Reviewed experiment outputs only; raw-data archives remain ignored.
 !YZV411E_code/results/archives/*.zip
+YZV411E_code/docs/build/

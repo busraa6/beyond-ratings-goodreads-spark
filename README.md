@@ -27,8 +27,8 @@ Apache Spark, and measure where the time goes on this scale.
 
 | Document | Content |
 |---|---|
-| [Presentation guide (Turkish)](YZV411E_code/docs/SUNUM_REHBERI.md) | Problem, data, methods, every step, results, challenges, Q&A |
-| [Presentation guide (English)](YZV411E_code/docs/PRESENTATION_GUIDE.md) | The same in English |
+| Presentation guide, Turkish: [Markdown](YZV411E_code/docs/SUNUM_REHBERI.md), [PDF](YZV411E_code/docs/SUNUM_REHBERI.pdf) | Problem, data and Parquet layout, every method explained, every step with numbers, a real reader explained, challenges, Q&A |
+| Presentation guide, English: [Markdown](YZV411E_code/docs/PRESENTATION_GUIDE.md), [PDF](YZV411E_code/docs/PRESENTATION_GUIDE.pdf) | The same in English |
 | [All result tables](YZV411E_code/results/RESULTS_KAGGLE.md) | Fast scoring, scaling, significance, mix, graph, series check, cold start |
 | [Project summary (Turkish)](YZV411E_code/Goodreads_Proje_Ozeti.md) | Experiment log E1–E12 |
 | [Progress report](YZV411E_code/report/progress_report.pdf) | Submitted 1 December |

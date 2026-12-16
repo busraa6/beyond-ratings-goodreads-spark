@@ -106,6 +106,12 @@ PROFILES = {
     "explain": [
         (["16_explain.py", "--pct", "100", "--graph-config", GRAPH2_BEST], GRAPH_BIG),
     ],
+    # The same for chosen users of "explain" whose books are well known (for the slides): every top-10 book with
+    # its paths and co-reader counts.
+    "explain2": [
+        (["16_explain.py", "--pct", "100", "--graph-config", GRAPH2_BEST,
+          "--users", "834794,149461,313281,342490,292802,866663"], GRAPH_BIG),
+    ],
 }
 JOBS = PROFILES[PROFILE]
 

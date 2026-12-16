@@ -306,8 +306,8 @@ Gonca'nın %10 pilotu (E11) `src/graph.py` + `src/14_graph.py` ile tüm veriye �
 ## 5. Görev dağılımı
 | | Interim (liderlik ettiği işler) |
 |---|---|
-| **Büşra** | Spark ve Google Cloud kurulumu, Parquet dönüşümü, cluster ölçekleme koşuları (E1, E6) |
-| **Sude** | Train/test split, değerlendirme kodu, ALS modelleri ve tuning (E4, E5, E7) |
+| **Büşra** | Train/test split, değerlendirme kodu, ALS modelleri ve tuning (E4, E5, E7) |
+| **Sude** | Spark ve Google Cloud kurulumu, ilk cluster deneyleri, Parquet dönüşümü, cluster ölçekleme koşuları (E1, E6) |
 | **Gonca** | Keşifsel analiz ve grafikler, okuma benchmark'ı, Spark ayar karşılaştırması (E2, E3, E8) |
 
 Raporu hep birlikte yazdık. Herkesin kendi kısmını anlatabilmesi için ilgili script'lere bir göz atmasında
