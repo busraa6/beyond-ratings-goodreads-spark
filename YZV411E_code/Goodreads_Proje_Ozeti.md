@@ -224,8 +224,30 @@ Ayrıntılar: [results/RESULTS_KAGGLE.md](results/RESULTS_KAGGLE.md). Kaggle def
 
 - **Cold-start (geçmişi olmayan 5.636 kullanıcı):** Popülerlik ile Recall 0,0215, MAP 0,0259. MAP, geçmişi
   olan kullanıcılardakinin ~5 katı: yeni kullanıcılar çoksatanları ekliyor.
-- **Sıradaki:** graf yöntemi (RP3β rastgele yürüyüş), örnek öneriler, final raporu. Liste:
+- **Sıradaki:** graf yöntemi (E11'de), örnek öneriler, final raporu. Liste:
   [NEXT_STEPS.md](NEXT_STEPS.md).
+
+### E11 – Graf yöntemi: RP3β rastgele yürüyüş (Gonca, Aralık)
+Kod: `src/13_graph_rp3b.py`, `src/rp3b_core.py` (testler `tests/`). Ayrıntılar ve orijinal Kaggle çıktıları:
+`EXPERIMENTS.md`, `results/graph/`, [results/RESULTS_KAGGLE.md](results/RESULTS_KAGGLE.md).
+
+- **Yöntem:** Kullanıcı–kitap grafında üç adımlı rastgele yürüyüş; popüler kitaplar β ile cezalandırılıyor. Graf,
+  hızlı skorlamadaki gibi sınırlı: en popüler 20.000 kitap ve her kullanıcının son 200 kitabı. Model eğitimi yok.
+- **Seçim:** %10 örneklemde α ∈ {0,5; 1} × β ∈ {0; 0,3; 0,6} doğrulama döneminde (30.029 kullanıcı) denendi;
+  MAP'e göre α = 0,5, β = 0,6 seçildi ve test setinde bir kez çalıştırıldı (28.725 kullanıcı).
+
+  | %10 test | Recall@10 | MAP@10 |
+  |---|---|---|
+  | ALS | 0,0091 | 0,0058 |
+  | Popülerlik | 0,0100 | 0,0061 |
+  | ALS + popülerlik karışımı | 0,0116 | 0,0077 |
+  | **Graf (RP3β)** | **0,0157** | **0,0108** |
+
+- **Şimdiye kadarki en iyi model:** Popülerliğe göre Recall %56, MAP %78 daha yüksek (eşleştirilmiş bootstrap
+  aralıkları sıfırın üstünde). Toplam süre 2 çekirdekte ~4 dakika.
+- **Açık kalanlar:** tüm veri, ALS ve karışımla eşleştirilmiş test, daha büyük β (0,6 denenen en büyük değerdi).
+- **Doğrulama (Gonca):** Aynı ALS modelinde Spark ve broadcast skorlama 100 kullanıcıda birebir aynı ilk 10
+  listesini verdi.
 
 ### E12 – Graf yöntemi (RP3β) tüm veride: en iyi model (Aralık)
 Gonca'nın %10 pilotu (E11) `src/graph.py` + `src/14_graph.py` ile tüm veriye ölçeklendi. Kaggle defteri
@@ -299,6 +321,7 @@ fayda var (bkz. bölüm 7). Final işleri için önceden görev dağılımı yok
 > - **Yeni Google Cloud projesi açılamadı:** Ölçekleme için eldeki Dataproc ölçümleri kullanılıyor.
 > - **Tuning tablosu Kaggle'da, ağırlık denemesi Colab'da koştu.** Ağırlıklar fayda etmedi (E9).
 > - **Ölçek eğrisi, anlamlılık testi, ALS + popülerlik karışımı ve cold-start yapıldı (E10).**
+> - **Graf yöntemi RP3β %10'da en iyi model (E11, Gonca).**
 > - **Graf yöntemi (RP3β) tüm veride koştu ve en iyi model oldu (E12):** popülerliğin ~3 katı Recall, ALS'den hızlı.
 > - **Çekirdek ölçeklemesi (16 Aralık):** %10 işi 1 → 2 çekirdekte 1,4–1,9× hızlandı, 2 → 4'te hızlanmadı
 >   (Kaggle'ın 4 vCPU'su büyük olasılıkla 2 fiziksel çekirdek). Hız kazancı yöntemden geliyor, çekirdekten değil.
