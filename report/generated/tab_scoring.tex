@@ -1,0 +1,17 @@
+\begin{table}[t]
+\caption{Top-10 lists for all 291{,}641 test users, full data}
+\label{tab:scoring}
+\centering
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{llrrr}
+\toprule
+Method & Machine & Time (s) & MAP@10 & Exact \\
+\midrule
+Spark built-in & laptop, 10 cores & 8{,}781 & 0.0058 & yes \\
+Spark built-in & Dataproc, 28 vCPU & 5{,}084 & 0.0058 & yes \\
+Broadcast & Kaggle, 4 vCPU & 3{,}827 & 0.0058 & yes \\
+Popular 20k & Kaggle, 4 vCPU & 448 & 0.0058 & 98.5\% \\
+\textbf{Bounded} & Kaggle, 4 vCPU & \textbf{234} & 0.0058 & \textbf{yes} \\
+\bottomrule
+\end{tabular}
+\end{table}

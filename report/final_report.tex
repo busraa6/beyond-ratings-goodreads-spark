@@ -1,0 +1,250 @@
+\documentclass[conference]{IEEEtran}
+\usepackage[T1]{fontenc} % keeps the template's Times font with every engine (pdfLaTeX, Tectonic)
+\usepackage{cite}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{booktabs}
+
+\begin{document}
+
+\title{Beyond Ratings: Scalable Book Recommendation from Goodreads Reading Behavior with Apache Spark}
+
+\author{\IEEEauthorblockN{Sude Dilay Tun\c{c}}
+\IEEEauthorblockA{\textit{YZV411E Big Data Analytics}\\
+\textit{Istanbul Technical University}\\
+150230716}
+\and
+\IEEEauthorblockN{B\"{u}\c{s}ra \c{S}ahin}
+\IEEEauthorblockA{\textit{YZV411E Big Data Analytics}\\
+\textit{Istanbul Technical University}\\
+150220309}
+\and
+\IEEEauthorblockN{Gonca Kaplan}
+\IEEEauthorblockA{\textit{YZV411E Big Data Analytics}\\
+\textit{Istanbul Technical University}\\
+150220324}}
+
+\maketitle
+
+\begin{abstract}
+We predict which books 291{,}641 Goodreads users will shelve next, from 228.6 million timestamped shelf additions
+over 2.36 million books. At this size, three steps of an Apache Spark pipeline limit what can be learned: reading one
+unsplittable file, scoring every user against every book, and the model itself. Partitioned Parquet makes a
+two-column query 151$\times$ faster. Spark's built-in top-$K$ scoring takes 92\% of the ALS run time on a 28-vCPU
+cluster; we replace its shuffle with broadcast scoring and skip books that provably cannot enter a user's top 10
+(Cauchy--Schwarz bound). This returns the exact lists for all users in 234\,s on 4~vCPUs, against 5{,}084\,s on the
+cluster. Our proposal's idea, weighting ALS by reading, rating and review signals, lowers validation MAP@10 by
+4--9\%. A random walk on the user--book graph instead reaches 3.6$\times$ the MAP@10 of ALS in a third of its time,
+and its advantage does not come only from recommending the next volume of a series.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Apache Spark, recommender systems, implicit feedback, top-$K$ retrieval, random walks, Goodreads
+\end{IEEEkeywords}
+
+\section{Introduction}
+Goodreads users record far more than ratings: they shelve books to read later, mark them as read and review them.
+Only 46\% of the 228.6 million shelf additions in the UCSD Goodreads data~\cite{wan2018,wan2019} carry a rating. We
+therefore predict the next \emph{shelf additions} from this behavior, and ask three questions. (1)~Where does the
+time go when a Spark~\cite{zaharia2016} recommender is trained and applied to the full data? (2)~Do reading, rating
+and review signals improve implicit-feedback ALS~\cite{hu2008}, as we proposed? (3)~Which model best predicts what
+users add next?
+
+The answers changed the project. Scoring, not training, was the bottleneck, and doing less work helped more than
+adding machines, in the spirit of McSherry \emph{et al.}~\cite{mcsherry2015}. The proposed weights did not help, and a
+simple graph method~\cite{christoffel2015,paudel2016} was far better than matrix factorization, which agrees with
+evidence that well-tuned neighborhood methods are strong baselines~\cite{dacrema2019}. Our contributions are:
+\begin{itemize}
+\item measurements of reading, training and scoring on a laptop, a Dataproc cluster and a free 4-vCPU machine;
+\item an exact, shuffle-free top-$K$ method for Spark ALS that is 22$\times$ faster on 4~vCPUs than Spark's own
+scoring on 28;
+\item a full-data comparison of popularity, ALS, rank fusion and a tuned graph walk, with paired significance tests
+and a control for book series.
+\end{itemize}
+
+\section{Related Work}
+Wan and McAuley~\cite{wan2018} introduced the Goodreads data to model chains of behavior, from shelving to recommending a
+book; we instead rank future additions for all users at full scale. ALS for implicit feedback~\cite{hu2008} is the
+matrix factorization available in Spark's MLlib~\cite{meng2016}. Finding the largest inner products after training is
+a problem of its own: LEMP~\cite{teflioudi2015} and FEXIPRO~\cite{li2017} prune exactly by vector length, while
+Bachrach \emph{et al.}~\cite{bachrach2014} turn the task into approximate nearest-neighbor search. Graph methods
+avoid factors altogether. P3~\cite{cooper2014} ranks books by three-step random walks, and
+RP3$\beta$~\cite{christoffel2015,paudel2016} corrects its bias towards popular items.
+
+\section{Data and Evaluation Protocol}
+\textbf{Data.} The deduplicated interaction file (11.5\,GB gzip JSON) has 228{,}648{,}342 additions by 876{,}145 users
+to 2{,}360{,}650 books. It is very skewed: the top 1\% of books receive 53\% of all additions. It also changes
+over time: 72\% of the books added in 2009 are marked as read, but only 36\% of those added in 2017. Recent
+additions are mostly ``to read''.
+
+\textbf{Split.} Random splits leak future information into training~\cite{ji2023}, so we split by time. Additions
+before 1~September 2017 are training data (223.7M). A test target is a book that a user added from that date until
+the data ends on 5~November, that was not already on the shelf and that occurs in training (4.58M targets, 291{,}641
+users). All settings were chosen on a validation period inside the training data (train before 1~July, predict
+July--August) on a 10\% user sample. User samples are nested by a hash of the user ID, so the 10\% sample is part of
+the 25\%, 50\% and 100\% data.
+
+\textbf{Metrics.} Each user gets ten books that are not on the shelf. Recall@10 is the found share of the user's
+targets $T_u$, and AP@10 sums the precision at the rank of each hit and divides by $\min(|T_u|,10)$; both are averaged
+over users. Values are small in absolute terms because ten books are picked out of 2.3 million. Methods are compared on
+the same users with a paired $t$-test and a 95\% bootstrap interval (1{,}000 resamples)~\cite{smucker2007}.
+
+\textbf{Systems.} We used PySpark~3.5.5 on an Apple M4 laptop (10 cores, 24\,GB), on Dataproc with 2--7
+\texttt{n2-standard-4} workers (4~vCPU, 16\,GB each), and, after our cloud credit ended, on free Kaggle machines
+(4~vCPU, 30\,GB). No GPU was used.
+
+\section{Reading and Training}
+\textbf{Reading.} A gzip file cannot be split, so Spark reads it with one task and all other cores wait. We
+converted it once (16.3\,min on the laptop) to Parquet, a columnar format in the tradition of Dremel~\cite{melnik2010},
+with an explicit schema, integer IDs, review texts reduced to a flag, and one folder per year. The data shrank to
+5.7\,GB without losing a row. A two-column aggregation over all rows fell from 260\,s with one task to
+$1.72\pm0.38$\,s with 85 tasks, because only two typed columns are read, in parallel.
+
+\input{generated/tab_scaling.tex}
+
+\textbf{Training.} MLlib's ALS~\cite{meng2016} (rank 32, $\alpha{=}10$, $\lambda{=}0.1$, 10 iterations) trains well in
+parallel: from 2 to 7 workers, training became 2.3$\times$ and scoring 3.8$\times$ faster (Table~\ref{tab:scaling}).
+The number of ALS blocks grew with the cluster, so this is not a pure worker effect. On the full data the laptop ran out of memory with 10 blocks
+and a 14\,GB heap; 20 blocks and 18\,GB worked. Changing one Spark setting at a time on 4 workers moved the times by
+at most 25\%: too few shuffle partitions (32) cost about 15\%, and 8 instead of 16 blocks brought the busiest executor to 4.5
+of its 5\,GB heap. No setting changed the main pattern: \emph{scoring takes 74--93\% of the run}.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{generated/fig_results.pdf}
+\caption{(a)~Time to produce and evaluate the top-10 lists on 4~vCPUs, by data size (means of 3--4 runs; bounded: one
+run at 10\% and 100\%); star: Spark's built-in scoring on the cluster. (b)~Share of ALS's top 10, and of the books users really add, among the $N$ books added most in the 62 days before the cutoff
+(dotted: $N{=}20{,}000$). (c)~Graph tuning on the validation period; each bar adds one change to the one
+above.}
+\label{fig:results}
+\end{figure*}
+
+\section{Exact Top-$K$ Scoring without a Shuffle}
+\label{sec:scoring}
+\textbf{The bottleneck.} Recommending means computing $u^{\top}v$ for 291{,}641 users and 2.34M books, or
+$6.8\times10^{11}$ products. Spark's \texttt{recommendForUserSubset} pairs every block of users with every block of
+books, keeps a partial top $K$ per pair, and shuffles all partial lists to merge them by user. The arithmetic is not the
+problem: quadrupling the rank from 16 to 64 made scoring only 16\% slower.
+
+\textbf{Broadcast.} The book factors are small (2.34M$\times$32 floats, 0.3\,GB), so we send them once to every worker.
+Each task then scores a batch of its own users with one matrix product and selects the best books locally. No partial
+lists exist, so there is nothing to shuffle. On the same machine type and 10\% sample this is 6.3$\times$ faster than the
+built-in method (304 vs.\ 1{,}924\,s). For 100 audited users the ordered lists were identical.
+
+\textbf{Bound.} Broadcasting removes the shuffle but still scores everything. Fig.~\ref{fig:results}b shows that this
+is wasteful: 98.5\% of ALS's top-10 books are among the 20{,}000 books (0.85\% of the catalog) added most in the last
+62~days. Scoring only these is fast but approximate. We make it exact again. Let $s_{10}$ be the user's tenth-best
+score among unseen \emph{popular} books. For any other book,
+\begin{equation}
+u^{\top}v \le \lVert u\rVert\,\lVert v\rVert ,
+\end{equation}
+so a rare book can enter the top 10 only if $\lVert v\rVert > s_{10}/\lVert u\rVert$. Rare books are sorted once by
+norm; each user scores only the prefix above this threshold and skips the rest without computing anything.
+The bound is the one behind LEMP and FEXIPRO~\cite{teflioudi2015,li2017}; our variant uses
+recent popularity to obtain a high threshold at once, and filters shelved books inside the same task, which also
+saves a join with the training data. On average only 1{,}384 of 2.32M rare books (0.06\%) are scored per user.
+
+\input{generated/tab_scoring.tex}
+
+\textbf{Results.} Table~\ref{tab:scoring} includes the shelf filter and evaluation in every time. Bounded scoring needs 234\,s: 22$\times$
+less than Spark on the cluster and, within one session, 17.5$\times$ less than broadcast, with the same lists. Adding cores
+would not have achieved this: on the 10\% sample, scoring sped up 1.6--1.9$\times$ from 1 to 2 cores, but at most 1.13$\times$ from 2 to 4~vCPUs.
+With 10$\times$ more users, broadcast takes 9.8$\times$ longer, because the catalog grows too, but bounded scoring only
+6.6$\times$ (Fig.~\ref{fig:results}a). Kaggle sessions differed by up to 2$\times$ in speed, so ratios within a session are more reliable than absolute times.
+Scoring is no longer the bottleneck: training on Kaggle takes 2{,}942\,s, or 93\% of the new total of 3{,}176\,s, which is already below the
+5{,}550\,s of the cluster. We had also
+planned locality-sensitive hashing~\cite{bachrach2014}, but on a small poetry subset it kept 11\% of the books as
+candidates and still found only half of the exact top 10, so we stopped it.
+
+\section{What Predicts the Next Book?}
+\subsection{Behavior weights and ALS tuning}
+Implicit ALS~\cite{hu2008} fits a preference of 1 for shelved books with confidence $1+\alpha r$. We proposed
+\begin{equation}
+r = 1 + w_{\mathrm{read}}\,b_{\mathrm{read}} + w_{\mathrm{rating}}\,b_{\mathrm{rating}\ge4}
+      + w_{\mathrm{review}}\,b_{\mathrm{reviewed}} ,
+\end{equation}
+where each $b$ is 0 or 1 and counts only if the row was last updated before the cutoff. Table~\ref{tab:tuning} shows that all three
+weightings are \emph{worse} than plain ALS ($-$4.3 to $-$8.6\%), and the least harmful one ignores reading. A likely reason,
+which we did not test, is that these signals describe books a user has finished, while the targets are mostly
+newly discovered books. For plain ALS the rank matters more than $\alpha$, but even rank 64 does not
+beat popularity on validation. We keep rank 32: rank 64 doubles the training time, and on the 10\% test set its MAP does not differ
+significantly from popularity either ($p{=}0.74$).
+
+\input{generated/tab_tuning.tex}
+
+\subsection{Popularity, ALS and their fusion}
+Recommending the books added most in the last 62 days is hard to beat (Table~\ref{tab:quality}). On the full data
+ALS has 9\% lower recall than popularity but 7\% higher MAP (both $p<10^{-4}$); on the 10\% sample the MAP difference was not
+significant, so full-data runs were needed to see it. Reciprocal rank fusion~\cite{cormack2009},
+$\frac{1-\lambda}{60+\mathrm{rank}_{\mathrm{ALS}}}+\frac{\lambda}{60+\mathrm{rank}_{\mathrm{pop}}}$ with $\lambda{=}0.6$ from
+validation, beats both ($p<10^{-60}$). Fig.~\ref{fig:results}b shows the common limit: ALS almost only recommends
+currently popular books, but the popular 20{,}000 cover just 48\% of what users really add.
+
+\input{generated/tab_quality.tex}
+
+\subsection{A random walk on the user--book graph}
+RP3$\beta$~\cite{christoffel2015,paudel2016} scores books by walking from a user to a shelved
+book, to another reader of it, and to a book of that reader. The last two steps do not depend on the user and
+form a book--book matrix
+\begin{equation}
+S_{ij} = \frac{1}{d_j^{\beta}} \sum_{v \in R(i)\cap R(j)} \frac{1}{d_i^{\alpha}\, d_v^{\alpha}} ,
+\end{equation}
+where $R(i)$ are the readers of book $i$, $d_i$, $d_j$ and $d_v$ are node degrees, and $\beta$ penalizes popular targets. A user's score
+for $j$ is $\sum_i w_i S_{ij}$ over the user's recent books. There is no iterative training, but there are settings to tune.
+
+\textbf{Tuning.} Fig.~\ref{fig:results}c starts from a pilot setting ($\alpha{=}0.5$, $\beta{=}0.6$, last 200 books). The largest single gain came from using
+\emph{only the last 50 books} of each user: what someone shelved recently says more about the next weeks than the
+whole shelf. Halving a book's weight every 15 positions back in time, smaller exponents ($\alpha{=}0.35$, $\beta{=}0.5$) and a larger
+graph (400 neighbors per book, 30{,}000 target books) brought validation MAP@10 from 0.0124 to 0.0210.
+
+\textbf{Scale.} Spark extracts the last 50 books of 870{,}453 users (34.7M edges). $S$ is then built block-wise as a sparse
+product on the driver (157.6M non-zeros, 1.27\,GB) and broadcast, and users are scored as in Section~\ref{sec:scoring}. The full run takes
+1{,}094\,s on 4~vCPUs with a 17\,GB memory peak, compared with 3{,}176\,s for ALS training plus bounded scoring. Almost half of it (487\,s) is Spark collecting the
+recent histories; building $S$ takes 216\,s and scoring 367\,s.
+
+\textbf{Quality.} The graph reaches 3.3$\times$ the recall of popularity and 3.6$\times$ the MAP of ALS; 2.9\% of its
+2.9M recommendations were really added. It also recommends 26{,}914 different books, against 71 for popularity.
+All paired tests against popularity, ALS and the fusion, run with the setting of our first tuning round (MAP 0.0198), gave
+$t>80$. Fusing the graph with ALS did not help: validation chose the graph alone.
+
+\subsection{Is it only the next volume of a series?}
+Many graph recommendations are sequels: of the 40{,}378 users with \emph{Harry Potter} 5 among their last 50 books, 32{,}559 also have
+part 6. We therefore grouped books by series title and first author. 11\% of all targets continue a series
+the user had started. A \emph{series rule} without any model (unread volumes of recently read series, then popularity)
+already beats ALS and the fusion, so sequels are a large part of the signal. But the graph beats this rule by 27\% in MAP, and with
+every series book removed from its lists it still has 2.5$\times$ the MAP of popularity and keeps 78\% of its hits. Fusing the
+graph and the rule ($\lambda{=}0.3$) gives our best result, MAP@10 0.0220 (+4.6\%, $p<10^{-30}$).
+
+\subsection{Cold-start users}
+The 5{,}636 users without any earlier addition cannot be scored by ALS or the graph and are evaluated separately.
+Popularity works almost five times better for them (MAP@10 0.0259) than for other users, so it is a reasonable default for newcomers.
+
+\section{Limitations}
+The bounded and graph timings are single runs, and speed-ups against Dataproc compare different hardware. The new scoring methods were not
+measured on a cluster, because our cloud credit had ended. $S$ is built on one machine; a much larger catalog would need a
+distributed product. Settings tuned on 10\% of the users transfer only partly: the second tuning round improved MAP by 23\% on
+the 10\% test set but by 6\% on the full one. Some of the best graph settings lie at the edge of the values we tried. Finally, offline
+metrics count a good book the user never saw as a miss.
+
+\section{Conclusion}
+On 228.6M interactions, the largest gains came from moving less data and doing less work. A columnar format removed the
+reading bottleneck; broadcasting and a simple bound made exact scoring on 4~vCPUs 22$\times$ faster than Spark's own method on
+28. The proposed behavior weights did not help on validation, and full-data tests showed that ALS and
+popularity are nearly tied, while a walk over recent co-reading is 3--4$\times$ better than both. In our experiments, \emph{what} a user shelved
+recently said more about the next book than \emph{how} they rated earlier ones. All tables, tuning grids and tests are in the supplementary notebook
+\texttt{notebooks/supplementary\_results.ipynb}.
+
+\section*{Team Contributions}
+\textbf{S.~D.~Tun\c{c}}: Spark and Google Cloud setup, Parquet conversion, cluster scaling runs.
+\textbf{B.~\c{S}ahin}: time split and evaluation code, ALS models and tuning, broadcast and bounded scoring, significance tests, full-scale graph and
+its tuning, series control. \textbf{G.~Kaplan}: exploratory analysis, reading benchmark, Spark settings,
+RP3$\beta$ pilot, scoring audit, unit tests.
+
+\section*{AI Acknowledgement}
+Claude (Anthropic) and Codex (OpenAI) helped with code, experiment scripts and text editing. We checked the results and are
+responsible for the content.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}

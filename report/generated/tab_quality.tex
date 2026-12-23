@@ -1,0 +1,20 @@
+\begin{table}[t]
+\caption{Full test set (291{,}641 users); series: share of the hits that continue a series on the user's shelf}
+\label{tab:quality}
+\centering
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{lrrrrr}
+\toprule
+Method & R@10 & MAP@10 & vs.\ pop. & Books & Series \\
+\midrule
+Popularity & 0.0094 & 0.0054 & 1.0$\times$ & 71 & 6\% \\
+Implicit ALS & 0.0085 & 0.0058 & 1.1$\times$ & 9{,}040 & -- \\
+ALS + popularity & 0.0113 & 0.0074 & 1.4$\times$ & 187 & -- \\
+\textbf{Graph RP3$\beta$} & 0.0306 & 0.0210 & 3.9$\times$ & 26{,}914 & 37\% \\
+\midrule
+Series rule & 0.0197 & 0.0165 & 3.1$\times$ & 150{,}920 & 97\% \\
+Graph, no series books & 0.0209 & 0.0132 & 2.5$\times$ & 26{,}950 & 0\% \\
+Graph + series rule & 0.0313 & 0.0220 & 4.1$\times$ & 26{,}870 & -- \\
+\bottomrule
+\end{tabular}
+\end{table}

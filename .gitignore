@@ -1,30 +1,30 @@
 # Raw Goodreads data: large, and only for course use (not redistributed). See README for how to download it.
+data/
+parquet/
 *.json.gz
 *.csv.gz
 /goodreads_*.csv
 /book_id_map.csv
 /user_id_map.csv
-data/
-parquet/
 **/_checkpoints/
 
-# Local duplicates and archives (the up-to-date copies live in YZV411E_code/)
+# Private working copies (presentation material, notes, old builds)
+_local/
+
+# Archives, except the reviewed outputs of the pilot runs
 *.zip
-/progress_report.pdf
-/team_brief.pdf
-/progress_report_gonca.tex
-YZV411E_code/report/generated_v1_backup/
-YZV411E_code/report/progress_report_v*.tex
-YZV411E_code/share/
+!results/pilot/archives/*.zip
 
 # Logs and test metrics written by local runs
-YZV411E_code/results/logs/
-YZV411E_code/results/metrics_test.jsonl
+results/logs/
+results/metrics_test.jsonl
 
 # LaTeX build files
 *.aux
 *.log
 *.out
+*.bbl
+*.blg
 *.synctex.gz
 
 # Python / OS / editors
@@ -36,7 +36,3 @@ Thumbs.db
 .vscode/
 .idea/
 .claude/settings.local.json
-
-# Reviewed experiment outputs only; raw-data archives remain ignored.
-!YZV411E_code/results/archives/*.zip
-YZV411E_code/docs/build/

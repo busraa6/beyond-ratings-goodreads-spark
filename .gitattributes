@@ -5,7 +5,7 @@
 *.png binary
 
 # Preserve supplied Kaggle output bytes for archive provenance.
-YZV411E_code/results/verification/**/kaggle_original/* -text whitespace=cr-at-eol
+results/pilot/verification/**/kaggle_original/* -text whitespace=cr-at-eol
 
 # Preserve original graph archive output bytes.
-YZV411E_code/results/graph/**/kaggle_original/* -text whitespace=cr-at-eol
+results/pilot/graph/**/kaggle_original/* -text whitespace=cr-at-eol

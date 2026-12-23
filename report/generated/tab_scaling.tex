@@ -1,0 +1,19 @@
+\begin{table}[t]
+\caption{ALS with Spark's built-in top-$K$ scoring (seconds)}
+\label{tab:scaling}
+\centering
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrrrr}
+\toprule
+Setup & Cores & Data & Train & Score & Score share \\
+\midrule
+Laptop & 10 & 10\% & 63 & 525 & 89\% \\
+Dataproc, 2 workers & 8 & 10\% & 243 & 1{,}170 & 83\% \\
+Dataproc, 4 workers & 16 & 10\% & 159 & 471 & 75\% \\
+Dataproc, 7 workers & 28 & 10\% & 105 & 308 & 74\% \\
+\midrule
+Laptop & 10 & 100\% & 612 & 8{,}781 & 93\% \\
+Dataproc, 7 workers & 28 & 100\% & 466 & 5{,}084 & 92\% \\
+\bottomrule
+\end{tabular}
+\end{table}
