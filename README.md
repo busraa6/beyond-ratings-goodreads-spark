@@ -43,9 +43,13 @@ one session on one Kaggle machine (4 vCPU, 30 GB).
 
 | Method | 10% of the users | All users | Same lists as scoring every book |
 |---|---|---|---|
-| Broadcast, every book scored | 274 s | 4,102 s | yes |
-| Only the 20,000 most popular books | 61 s | 492 s | almost: 98.5% of the books are the same (all users) |
+| Spark's built-in method | 1,956 s | not measured | yes |
+| Broadcast, every book scored | 273 s | 4,102 s | yes |
+| Only the 20,000 most popular books | 63 s | 492 s | almost: 98.5% of the books are the same (all users) |
 | Bounded scoring | 36 s | 234 s | yes |
+
+On the 10% sample, bounded scoring is 55 times faster than Spark's built-in method and returns the same lists. In another single
+session with the full data, ALS training and bounded scoring took 3,188 s together, and the complete graph method took 1,167 s.
 
 Times always depend on the machine. The same Kaggle job varied by up to 2 times between sessions, so only numbers from the
 same session should be compared.
@@ -189,7 +193,7 @@ python src/06_tune_als.py --pct 10 --ranks 16,32,64 --alphas 1,5,10,40
 python src/06_tune_als.py --pct 10 --ranks 32 --alphas 10 --weights "0,0,0;1,1,1;1,3,3;0,2,4"
 
 # scoring methods next to each other on the same trained model
-python src/10_fast_scoring.py --pct 10 --rank 32 --alpha 10 --methods spark,broadcast,popular,bounded --catalog-sizes 20000
+python src/10_fast_scoring.py --pct 10 --rank 32 --alpha 10 --methods broadcast,popular,bounded,spark --catalog-sizes 20000
 python src/10_fast_scoring.py --pct 100 --rank 32 --alpha 10 --methods broadcast,popular,bounded --catalog-sizes 20000
 
 # fusion weight on validation, then coverage, fusion and significance tests on the test set

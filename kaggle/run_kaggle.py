@@ -107,10 +107,11 @@ PROFILES = {
         (["16_explain.py", "--pct", "100", "--graph-config", GRAPH2_BEST], GRAPH_BIG),
     ],
     # Comparisons inside one session, so every number in a row comes from the same machine:
-    #   same10, same25: Spark's built-in scoring next to our three methods, on the same trained model;
+    #   same10, same25: our three methods and Spark's built-in scoring on the same trained model (Spark last: it fills
+    #   the JVM heap, and the Python workers of a later method then run out of memory);
     #   same100: ALS training + bounded scoring next to the final graph setting, on the full data.
     **{f"same{p}": [(["10_fast_scoring.py", "--pct", str(p), "--rank", "32", "--alpha", "10", "--methods",
-                      "spark,broadcast,popular,bounded", "--catalog-sizes", "20000", "--tag", "same"], BIG)]
+                      "broadcast,popular,bounded,spark", "--catalog-sizes", "20000", "--tag", "same"], BIG)]
        for p in (10, 25)},
     "same100": [
         (["10_fast_scoring.py", "--pct", "100", "--rank", "32", "--alpha", "10", "--methods", "bounded",
