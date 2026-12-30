@@ -19,7 +19,8 @@ they be made faster?
 5. [Getting the data](#getting-the-data)
 6. [Quick test](#quick-test)
 7. [Running the experiments](#running-the-experiments)
-8. [Reading the measurements](#reading-the-measurements)
+8. [Notebooks of our runs](#notebooks-of-our-runs)
+9. [Reading the measurements](#reading-the-measurements)
 
 ## Results
 
@@ -82,10 +83,12 @@ popular anyway. The last two steps are the same for everyone, so they are stored
 src/            the pipeline; numbered scripts are the steps, the other files are shared modules
 tests/          unit tests, no Spark or data needed
 notebooks/      supplementary_results.ipynb: all tables and tests, read from results/
+                kaggle_runs/: the 16 experiment runs on Kaggle, with their output
+                graph_pilot/: the first graph experiments and the scoring audit
                 colab_behavior_weights.ipynb: the ALS weight tuning on Colab
 results/        measurements, one JSON line per run
 cluster/        Google Cloud Dataproc: setup, job submission, scaling campaigns
-kaggle/         runner for the full-data experiments on Kaggle, and the pilot notebooks
+kaggle/         runner that starts the experiments on Kaggle
 environment.yml the conda environment
 ```
 
@@ -210,6 +213,26 @@ python src/12_cold_start.py --pct-list 100
 
 The runs behind our results are listed with all their options as profiles in [`kaggle/run_kaggle.py`](kaggle/run_kaggle.py). The
 cluster runs are described in [`cluster/README.md`](cluster/README.md).
+
+## Notebooks of our runs
+
+The notebooks in [`notebooks/kaggle_runs/`](notebooks/kaggle_runs) contain the scripts exactly as they ran on Kaggle, together with the
+log of the run. They all use the same runner with a different list of jobs.
+
+| Notebook | Experiment |
+|---|---|
+| `01_als_tuning` | ALS tuning, rank and alpha |
+| `02_scoring_methods_10pct` | First comparison of the scoring methods |
+| `03_full_data_scoring`, `05_full_data_repeats` | ALS training and scoring on the full data, three runs |
+| `04_data_size_curve` | Scoring time on 10, 25 and 50% of the users |
+| `06_fusion_coverage_significance` | Rank fusion, coverage of popular books, significance tests |
+| `07_bounded_scoring` | Exact scoring with the Cauchy–Schwarz bound |
+| `08_core_scaling` | The same job on 1, 2 and 4 cores |
+| `09_graph_tuning_round1`, `10_graph_tuning_round2` | Graph method, tuning and test |
+| `11_series_check` | Recommendations that continue a series |
+| `12_explained_examples`, `13_explained_examples_selected` | Why the graph recommends a book, for real users |
+| `14_same_session_10pct`, `15_same_session_25pct` | All scoring methods in one session, including Spark's |
+| `16_same_session_full_data` | ALS and the graph method in one session on the full data |
 
 ## Reading the measurements
 
