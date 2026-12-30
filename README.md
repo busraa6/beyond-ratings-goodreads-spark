@@ -85,7 +85,7 @@ src/            the pipeline; numbered scripts are the steps, the other files ar
 tests/          unit tests, no Spark or data needed
 notebooks/      supplementary_results.ipynb: all tables and tests, read from results/
                 kaggle_runs/: the 16 experiment runs on Kaggle, with their output
-                graph_pilot/: the first graph experiments and the scoring audit
+                graph_pilot/: the first graph experiments and the scoring audit, with their output
                 colab_behavior_weights.ipynb: the ALS weight tuning on Colab
 results/        measurements, one JSON line per run
 cluster/        Google Cloud Dataproc: setup, job submission, scaling campaigns
