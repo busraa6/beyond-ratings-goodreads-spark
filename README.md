@@ -42,14 +42,15 @@ more weight in ALS to books that were read, rated highly or reviewed, lowered th
 The table below shows the time needed to produce and evaluate the top-10 lists of a trained ALS model. Each column was measured in
 one session on one Kaggle machine (4 vCPU, 30 GB).
 
-| Method | 10% of the users | All users | Same lists as scoring every book |
-|---|---|---|---|
-| Spark's built-in method | 1,956 s | not measured | yes |
-| Broadcast, every book scored | 273 s | 4,102 s | yes |
-| Only the 20,000 most popular books | 63 s | 492 s | almost: 98.5% of the books are the same (all users) |
-| Bounded scoring | 36 s | 234 s | yes |
+| Method | 10% of the users | 25% of the users | All users | Same lists as scoring every book |
+|---|---|---|---|---|
+| Spark's built-in method | 1,956 s | 6,726 s | not measured | yes |
+| Broadcast, every book scored | 273 s | 873 s | 4,102 s | yes |
+| Only the 20,000 most popular books | 63 s | 132 s | 492 s | almost: 98.5% of the books are the same (all users) |
+| Bounded scoring | 36 s | 71 s | 234 s | yes |
 
-On the 10% sample, bounded scoring is 55 times faster than Spark's built-in method and returns the same lists. In another single
+Bounded scoring returns the same lists as Spark's built-in method, 55 times faster on the 10% sample and 95 times faster on the 25%
+sample. In another single
 session with the full data, ALS training and bounded scoring took 3,188 s together, and the complete graph method took 1,167 s.
 
 Times always depend on the machine. The same Kaggle job varied by up to 2 times between sessions, so only numbers from the
